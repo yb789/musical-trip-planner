@@ -87,7 +87,8 @@ test.describe("links to the Christmas & New Year day pages", () => {
       const sec = h => (h.match(/<h2 id="holidays">[\\s\\S]*?<\\/table>/) || [""])[0];
       console.log(JSON.stringify({ near: sec(near), far: sec(far), ny: sec(ny), order: near.indexOf('id="holidays"') > near.indexOf('id="dates"') }));`);
     const rows = r.near.split("<tr>").slice(2);
-    expect(r.near).toContain("Wicked over Christmas &amp; New Year");
+    // The show name carries translate="no" (browser translation keeps names as written).
+    expect(r.near).toContain('<span translate="no">Wicked</span> over Christmas &amp; New Year');
     expect(rows).toHaveLength(5);
     // Christmas Eve: both performances with finish times; a link to the day page.
     expect(rows[0]).toContain("Christmas Eve");

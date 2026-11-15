@@ -32,7 +32,7 @@ test.describe("plays on the matinee pages", () => {
         none: renderMatinees("new-york", week("2026-11-30", false), {}),
       }));`);
     expect(r.html).toContain('<h2 id="plays">Plays with a matinee this week</h2>');
-    expect(r.html).toContain('<a href="/new-york/harry-potter-and-the-cursed-child/">Harry Potter and the Cursed Child</a>');
+    expect(r.html).toContain('<a href="/new-york/harry-potter-and-the-cursed-child/" translate="no">Harry Potter and the Cursed Child</a>');
     // Finish time from the running time (Oh, Mary! 1h 20m); evening performances are not listed.
     expect(r.html).toContain("3:00\u00a0pm\u00a0→ 4:20\u00a0pm");
     // Each matinee stays on one line ("Wed 2:00 pm" wrapped onto two lines on the live page, 25 Nov 2026).
