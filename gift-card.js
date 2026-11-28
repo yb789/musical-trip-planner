@@ -190,4 +190,60 @@
   const btn=document.getElementById('giftBtn');
   if(btn)btn.onclick=open;
   document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+  // ---- Finding it: the Christmas banner and gift mode (2026-11-28, Yuval: "how do people know?") ----
+  // Banner on the opening screen from 15 Nov to 24 Dec (or whenever gift mode is on).
+  // Gift mode (banner button, or a ?gift=1 link caught in <head>) shows a reminder in the planner and
+  // opens this dialog by itself after "Yes, I'm finished".
+  const MODE_KEY='mtpGiftMode';
+  function giftSeason(now){const d=now||new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=15)||(m===11&&day<=24)}
+  function giftMode(){try{return sessionStorage.getItem(MODE_KEY)==='1'}catch(e){return false}}
+  function setGiftMode(on){
+    try{on?sessionStorage.setItem(MODE_KEY,'1'):sessionStorage.removeItem(MODE_KEY)}catch(e){}
+    renderRibbon();
+    document.querySelectorAll('.gift-banner').forEach(b=>b.classList.toggle('on',!!on));
+  }
+  window.mhGiftSeason=giftSeason;
+  window.mhGiftMode=giftMode;
+
+  function bannerHtml(){
+    const on=giftMode();
+    return `<div class="gift-banner${on?' on':''}" role="region" aria-label="Christmas gift"><div class="gb-text"><b>🎁 Giving a theatre trip for Christmas?</b> <span>Plan the shows here, book the tickets from the ticket seller, then print a gift card to wrap.</span><span class="gb-on">You're planning a gift: pick the city below, then choose the shows.</span></div><div class="gb-actions"><button type="button" class="gb-start">Plan a gift trip →</button><a class="gb-how" href="/guides/theatre-trip-gift/">How it works</a></div></div>`;
+  }
+  function addBanner(){
+    const wrap=document.querySelector('#mhBody .mh-wrap');
+    if(!wrap||!wrap.querySelector('.mh-paths')||wrap.querySelector('.gift-banner'))return;
+    if(!giftSeason()&&!giftMode())return;
+    const center=wrap.querySelector('.mh-center');
+    const div=document.createElement('div');div.innerHTML=bannerHtml();
+    const b=div.firstChild;
+    if(center)center.after(b);else wrap.prepend(b);
+    b.querySelector('.gb-start').onclick=()=>{
+      setGiftMode(true);
+      try{window.mtpTrack&&mtpTrack('gift_banner')}catch(e){}
+      const go=document.querySelector('#mhBody .mh-card[data-act="know"]');
+      if(go)go.click();
+    };
+  }
+  const mhBody=document.getElementById('mhBody');
+  if(mhBody){new MutationObserver(addBanner).observe(mhBody,{childList:true,subtree:true});addBanner()}
+
+  // Reminder at the top of the planner while in gift mode.
+  function renderRibbon(){
+    let r=document.getElementById('giftRibbon');
+    if(!giftMode()){if(r)r.remove();return}
+    const main=document.querySelector('main');if(!main)return;
+    if(!r){
+      r=document.createElement('div');r.id='giftRibbon';r.className='gift-ribbon';r.setAttribute('role','status');
+      r.innerHTML='<span class="gr-text"><b>🎁 Planning a gift.</b> Choose the shows, book the tickets from the ticket seller, then press <b>Finish planning</b> to make the gift card.</span><button type="button" class="gr-card">Make the card now</button><button type="button" class="gr-off" aria-label="This isn\'t a gift">✕ Not a gift</button>';
+      main.prepend(r);
+      r.querySelector('.gr-card').onclick=open;
+      r.querySelector('.gr-off').onclick=()=>setGiftMode(false);
+    }
+  }
+  renderRibbon();
+
+  // After "Yes, I'm finished", gift mode opens the dialog by itself.
+  const fy=document.getElementById('finishYes');
+  if(fy){const p=fy.onclick;fy.onclick=function(e){if(p)p.call(this,e);if(giftMode())setTimeout(open,60)}}
 })();

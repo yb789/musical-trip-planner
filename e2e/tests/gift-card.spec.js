@@ -2,7 +2,13 @@
 // The site sells no tickets, so the flow must say that plainly: buy from the ticket seller first,
 // mark the shows as booked, then print. The card shows the booked shows, has no ticket links, and
 // says it is not a ticket. A promise ("IOU") card is offered for givers who haven't picked dates.
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
 
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
 test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
@@ -12,10 +18,11 @@ const CITIES = [
   { startButton: "New York · Broadway", area: "Broadway", going: "You're going to Broadway!", promise: "A theatre trip to Broadway" },
 ];
 
-async function openPlanner(page, city) {
-  await page.goto("/");
+async function openPlanner(page, city, { from = "/", viaBanner = false } = {}) {
+  await page.goto(from);
   await page.getByRole("button", { name: city.startButton, exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
+  if (viaBanner) await page.locator(".gift-banner .gb-start").click();
+  else await page.locator("button.mh-card:not(.mh-feature)").click();
   await expect(page.locator("#continueBtn")).toContainText(city.area);
   const { start, end } = tripDates();
   if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
@@ -153,3 +160,94 @@ for (const city of CITIES) {
     await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
   });
 }
+
+test("people find it: Christmas banner on the opening screen, gift mode, and the dialog opens at the end", async ({ page }) => {
+  // The banner shows from 15 Nov to 24 Dec.
+  await page.goto("/");
+  const season = await page.evaluate(() => ({
+    now: window.mhGiftSeason(new Date()),
+    nov14: window.mhGiftSeason(new Date(2026, 10, 14)), nov15: window.mhGiftSeason(new Date(2026, 10, 15)),
+    dec24: window.mhGiftSeason(new Date(2026, 11, 24)), dec25: window.mhGiftSeason(new Date(2026, 11, 25)), jul: window.mhGiftSeason(new Date(2027, 6, 1)),
+  }));
+  expect(season).toMatchObject({ nov14: false, nov15: true, dec24: true, dec25: false, jul: false });
+  await expect(page.locator(".gift-banner")).toHaveCount(season.now ? 1 : 0);
+
+  // A gift link (?gift=1, used by the guide and the posts) shows the banner in any season, in gift mode.
+  await page.goto("/?gift=1");
+  const banner = page.locator(".gift-banner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("Giving a theatre trip for Christmas?");
+  await expect(banner).toHaveClass(/\bon\b/);
+  await expect(banner.locator(".gb-on")).toContainText("You're planning a gift");
+  await expect(banner.locator("a.gb-how")).toHaveAttribute("href", "/guides/theatre-trip-gift/");
+  // Choosing a city redraws the opening screen; the banner stays.
+  await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
+  await expect(page.locator(".gift-banner")).toHaveCount(1);
+
+  // "Plan a gift trip" goes on to the planner, which reminds them it's a gift.
+  await openPlanner(page, CITIES[0], { from: "/?gift=1", viaBanner: true });
+  const ribbon = page.locator("#giftRibbon");
+  await expect(ribbon).toBeVisible();
+  await expect(ribbon).toContainText("Planning a gift.");
+  await expect(ribbon).toContainText("book the tickets from the ticket seller");
+  const matinee = await chooseShow(page, "matinee");
+  await chooseShow(page, "evening", [matinee]);
+
+  // Finishing opens the gift dialog by itself, over "Your plan is ready".
+  await page.locator("#finishBtn").click();
+  await page.locator("#finishYes").click();
+  await expect(page.locator("#giftTitle")).toBeVisible();
+  await expect(page.locator(".gift-how")).toContainText("doesn't sell tickets");
+  await page.locator("#giftClose").click();
+  await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
+
+  // "Make the card now" opens it from the planner too; "Not a gift" ends gift mode.
+  await page.locator("#returnBtn").click();
+  await page.locator("#giftRibbon .gr-card").click();
+  await expect(page.locator("#giftTitle")).toBeVisible();
+  await page.locator("#giftClose").click();
+  await page.locator("#giftRibbon .gr-off").click();
+  await expect(page.locator("#giftRibbon")).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("mtpGiftMode"))).toBeNull();
+  await page.locator("#finishBtn").click();
+  await page.locator("#finishYes").click();
+  await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
+  await expect(page.locator("#giftTitle")).toBeHidden();
+});
+
+test("the gift guide explains it, shows both cards and starts gift mode", async ({ page }) => {
+  await page.goto("/guides/theatre-trip-gift/");
+  await expect(page.locator("h1")).toHaveText("Give a theatre trip for Christmas");
+  await expect(page.locator(".gift-steps li")).toHaveCount(4);
+  await expect(page.locator(".gift-steps li").nth(1)).toContainText("Musical Trip Planner doesn't sell tickets");
+  await expect(page.locator(".gift-examples .gift-card")).toHaveCount(2);
+  await expect(page.locator(".gift-examples .gift-card").first()).toContainText("This card is not a ticket");
+  await expect(page.locator(".gift-examples .gift-card").nth(1)).toContainText("a promise, not a ticket");
+  await expect(page.locator("main")).toContainText("Can I buy a theatre gift voucher on Musical Trip Planner?");
+  await expect(page.locator('main a.btn.primary[href="/?gift=1"]')).toHaveCount(2);
+  const start = page.locator("main .cta a.btn.primary");
+  await expect(start).toHaveText("Start planning the gift");
+  await expect(start).toHaveAttribute("href", "/?gift=1");
+  await start.click();
+  await expect(page.locator(".gift-banner.on")).toBeVisible();
+
+  await page.goto("/guides/");
+  await expect(page.locator('main a[href="/guides/theatre-trip-gift/"]')).toHaveCount(1);
+});
+
+test("city and Christmas day pages point to the gift guide from 15 Nov to 24 Dec", () => {
+  test.skip(!LOCAL, "checks the site's code; runs with the local copy, where the site's packages are installed");
+  const r = inSite(`import { renderCity, renderHolidayDay, giftSeason, sitemapXml } from "./lib/site-pages.js";
+    const dec = new Date("2026-12-01T10:00:00Z"), jul = new Date("2027-07-01T10:00:00Z");
+    const data = { start: "2026-12-21", end: "2026-12-27", refreshedAt: "2026-11-27T03:00:00Z", shows: [{ name: "Wicked", venue: "Apollo Victoria Theatre" }], schedule: { "2026-12-26": [["Wicked", "19:30"]] } };
+    console.log(JSON.stringify({ cityDec: renderCity("london", { now: dec }), cityJul: renderCity("new-york", { now: jul }),
+      day: renderHolidayDay("london", "boxing-day", data, { now: dec }),
+      season: [giftSeason(new Date("2026-11-14T12:00:00Z")), giftSeason(new Date("2026-11-15T12:00:00Z")), giftSeason(new Date("2026-12-24T12:00:00Z")), giftSeason(new Date("2026-12-25T12:00:00Z"))],
+      sitemap: sitemapXml("2026-11-28") }));`);
+  const line = /<p class="giftline">.*Giving a theatre trip for Christmas\?.*href="\/guides\/theatre-trip-gift\/"/;
+  expect(r.cityDec).toMatch(line);
+  expect(r.cityJul).not.toMatch(line);
+  expect(r.day).toMatch(line);
+  expect(r.season).toEqual([false, true, true, false]);
+  expect(r.sitemap).toContain("https://musicaltripplanner.com/guides/theatre-trip-gift/");
+});
