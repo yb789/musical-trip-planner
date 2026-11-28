@@ -53,3 +53,7 @@
 
 /* Chosen card: the red button is just the cross (2026-10-30). */
 .show-card:not(.multi) .pick.selected{min-width:46px;font-size:20px;line-height:1;font-weight:800;padding-left:12px;padding-right:12px}
+
+/* Header link back to the start screen (2026-11-28). */
+.home-link{display:inline-block;margin:0 0 10px;padding:5px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#f3d48a;font-weight:700;font-size:14px;text-decoration:none}
+.home-link:hover{background:rgba(255,255,255,.08)}

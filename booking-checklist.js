@@ -215,6 +215,21 @@
   const rb=document.getElementById('returnBtn');
   if(rb){const p=rb.onclick;rb.onclick=function(e){if(p)p.call(this,e);writeTrip({booking:false,at:0})}}
 
+  // ---- A way back to the start screen (28 Nov 2026, Yuval: "I wanted to go back to a clear home screen and couldn't") ----
+  // "Your plan is ready" gets a Start screen button, and the planner header a "← Start screen" link.
+  // Going to the start screen closes the panel and stops the site reopening straight into it.
+  if(rb&&!document.getElementById('homeBtn')){
+    const hb=document.createElement('button');hb.type='button';hb.id='homeBtn';hb.textContent='Start screen';
+    hb.onclick=()=>{location.hash='#/start'};
+    rb.after(hb);
+  }
+  function toStart(){
+    if(location.hash!=='#/start')return;
+    try{document.getElementById('finishOverlay').classList.add('hidden')}catch(e){}
+    try{const t=readTrip();if(t&&t.booking)localStorage.setItem(TRIP_KEY,JSON.stringify({...t,booking:false,at:0}))}catch(e){}
+  }
+  window.addEventListener('hashchange',toStart);
+
   // "Resume my trip" in the date dialog's saved-selection notice.
   function addResumeButton(t){
     const notice=document.getElementById('savedNotice');if(!notice||document.getElementById('resumeTripBtn'))return;
