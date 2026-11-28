@@ -44,8 +44,10 @@
   function included(list){return list.filter(r=>form.include[key(r.d,r.s)])}
 
   // ---- The card itself (used for the preview and for printing) ----
+  // The giver's words: first letter capitalised so short entries ("happy christmas") look finished.
+  function cap(t){return t?t.charAt(0).toUpperCase()+t.slice(1):t}
   function cardHtml(){
-    const to=form.to.trim(),from=form.from.trim(),msg=form.message.trim();
+    const to=form.to.trim(),from=form.from.trim(),msg=cap(form.message.trim());
     let h=`<div class="gift-card gift-${form.mode}">`;
     h+=`<div class="gc-top"><span class="gc-bow" aria-hidden="true">🎁</span>${to?`<div class="gc-to">For ${esc(to)}</div>`:''}`;
     if(form.mode==='trip'){
@@ -55,15 +57,15 @@
       h+='<ol class="gc-shows">';
       for(const {d,s,c} of list){
         const part=partOf(c,d),end=endsAbout(c,d),venue=venueOf(c);
-        h+=`<li><div class="gc-when">${esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${esc(SESSION_LABEL[s]||'')} ${esc(c.time||'')}</div><div class="gc-show">${esc(title(c))}${part?` <span class="gc-part">${esc(part)}</span>`:''}</div><div class="gc-detail">${venue?esc(venue):''}${end?`${venue?' · ':''}ends about ${esc(end)}`:''}${c.seat?` · Seat ${esc(c.seat)}`:''}</div></li>`;
+        h+=`<li><div class="gc-when">${esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}<br>${esc(SESSION_LABEL[s]||'')} ${esc(c.time||'')}</div><div class="gc-show">${esc(title(c))}${part?` <span class="gc-part">${esc(part)}</span>`:''}</div><div class="gc-detail">${venue?esc(venue):''}${end?`${venue?' · ':''}ends about ${esc(end)}`:''}${c.seat?` · Seat ${esc(c.seat)}`:''}</div></li>`;
       }
       h+='</ol>';
       h+=`<p class="gc-note">This card is not a ticket. The tickets come from the ticket seller (by email or in the seller's app): bring those to the theatre.</p></div>`;
     }else{
-      const what=form.iou.trim()||`Two ${cityShort()} shows, and we'll pick the dates together`;
+      const what=cap(form.iou.trim())||`Two ${cityShort()} shows, and we'll pick the dates together`;
       h+=`<div class="gc-head">A theatre trip to ${esc(cityName())}</div></div><div class="gc-body">`;
       h+=`<div class="gc-iou">${esc(what)}</div>`;
-      if(form.when.trim())h+=`<div class="gc-iou-when">${esc(form.when.trim())}</div>`;
+      if(form.when.trim())h+=`<div class="gc-iou-when"><span class="gc-label">When</span> ${esc(cap(form.when.trim()))}</div>`;
       if(msg)h+=`<p class="gc-msg">${esc(msg)}</p>`;
       h+=`<p class="gc-note">This card is a promise, not a ticket. We'll choose the shows and dates together and book the tickets from the ticket seller. Plan it with us at musicaltripplanner.com.</p></div>`;
     }

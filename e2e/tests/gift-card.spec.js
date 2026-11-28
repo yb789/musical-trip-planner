@@ -150,8 +150,12 @@ for (const city of CITIES) {
     await expect(card.locator(".gc-head")).toHaveText(city.promise);
     await expect(card.locator(".gc-iou")).toContainText("we'll pick the dates together");
     await expect(card.locator(".gc-note")).toContainText("a promise, not a ticket");
-    await page.locator("#giftWhen").fill("Spring 2027");
-    await expect(card.locator(".gc-iou-when")).toHaveText("Spring 2027");
+    await page.locator("#giftWhen").fill("spring 2027");
+    await expect(card.locator(".gc-iou-when")).toHaveText("When Spring 2027"); // labelled, first letter capitalised
+    await expect(card.locator(".gc-iou-when .gc-label")).toHaveText("When");
+    // "With love from …" has a line of its own, not squeezed beside the site's name (phone, 28 Nov 2026).
+    const fromBox = await card.locator(".gc-from").boundingBox(), brandBox = await card.locator(".gc-brand").boundingBox();
+    expect(brandBox.y).toBeGreaterThanOrEqual(fromBox.y + fromBox.height - 1);
     await expect(card.locator(".gc-to")).toHaveText("For Mum");
     await expect(page.locator("#giftPrint")).toBeEnabled();
 
