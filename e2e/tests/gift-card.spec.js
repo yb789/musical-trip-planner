@@ -184,13 +184,20 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
   await expect(page.locator(".gift-banner")).toHaveCount(1);
 
-  // "Plan a gift trip" goes on to the planner, which reminds them it's a gift.
+  // "Plan a gift trip" goes on to the planner, which reminds them it's a gift and walks them
+  // through the steps in order (bug 28 Nov 2026: "Make the card now" was offered before any show
+  // was chosen, which made no sense). No card button until a show is booked.
   await openPlanner(page, CITIES[0], { from: "/?gift=1", viaBanner: true });
   const ribbon = page.locator("#giftRibbon");
   await expect(ribbon).toBeVisible();
   await expect(ribbon).toContainText("Planning a gift.");
-  await expect(ribbon).toContainText("book the tickets from the ticket seller");
+  await expect(ribbon).toContainText("Step 1 of 3");
+  await expect(ribbon).toContainText("choose the shows");
+  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
   const matinee = await chooseShow(page, "matinee");
+  await expect(ribbon).toContainText("Step 2 of 3");
+  await expect(ribbon).toContainText("book the tickets from the ticket seller");
+  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
   await chooseShow(page, "evening", [matinee]);
 
   // Finishing opens the gift dialog by itself, over "Your plan is ready".
@@ -198,12 +205,15 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await page.locator("#finishYes").click();
   await expect(page.locator("#giftTitle")).toBeVisible();
   await expect(page.locator(".gift-how")).toContainText("doesn't sell tickets");
+  await page.locator(".gift-mark").first().click(); // "I've booked it"
   await page.locator("#giftClose").click();
   await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
 
-  // "Make the card now" opens it from the planner too; "Not a gift" ends gift mode.
+  // With a show booked, the reminder offers the card; "Not a gift" ends gift mode.
   await page.locator("#returnBtn").click();
-  await page.locator("#giftRibbon .gr-card").click();
+  await expect(ribbon).toContainText("Step 3 of 3");
+  await expect(ribbon.locator(".gr-card")).toHaveText("Make the gift card");
+  await ribbon.locator(".gr-card").click();
   await expect(page.locator("#giftTitle")).toBeVisible();
   await page.locator("#giftClose").click();
   await page.locator("#giftRibbon .gr-off").click();
