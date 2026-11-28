@@ -202,7 +202,7 @@
       </div>
       <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> <a href="/guides/">Theatre trip guides</a></nav>
       ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
-      ${saved ? `<div class="mh-note"><div><b>Welcome back.</b> This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit.</div><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button></div>` : ''}
+      ${saved ? `<div class="mh-note"><div><b>Welcome back.</b> This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>` : ''}
     </div>`;
     // "Find a show by name" (static/show-search.js). The screen is redrawn when a city or a kind is
     // tapped, so what was typed is carried over. If that script has not loaded yet, it fills the box itself.
@@ -315,6 +315,20 @@
     }
     if (act === 'city') { hs.city = b.dataset.city; persist(); renderWelcome(); overlay.querySelector(`[data-city="${hs.city}"]`)?.focus(); }
     else if (act === 'know') goPlanner(hs.city);
+    // "Start a new plan" (28 Nov 2026): asks first, then clears what this browser saved: chosen shows,
+    // the remembered trip, the helper's shortlist and gift mode. Tickets bought elsewhere are untouched.
+    else if (act === 'startover') {
+      const note = b.closest('.mh-note');
+      if (note) note.innerHTML = `<div><b>Start a new plan?</b> This removes the shows saved in this browser. Tickets you've already bought are with the ticket seller, so your tickets are not affected.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="startover-yes">Yes, start over</button><button type="button" class="mh-btn" data-act="startover-no">Keep my plan</button></div>`;
+    }
+    else if (act === 'startover-no') renderWelcome();
+    else if (act === 'startover-yes') {
+      try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
+      try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
+      hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); persist();
+      try { window.mtpTrack && mtpTrack('start_over'); } catch {}
+      renderWelcome();
+    }
     else if (act === 'help') { hs.step = 0; location.hash = '#/helper'; }
     else if (act === 'showresults') { hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; }
     else if (act === 'answer') {

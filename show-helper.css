@@ -113,3 +113,4 @@ body.mh-open{overflow:hidden}
 .mh-kind:has(input:checked){border-color:var(--accent);background:#fbf0e9}
 .mh-kind-fixed{opacity:.85;cursor:default}
 .mh-kinds-note{text-align:center;color:var(--muted);margin:0 0 6px}
+.mh-note-actions{display:flex;gap:8px;flex-wrap:wrap}
