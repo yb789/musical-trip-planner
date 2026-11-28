@@ -44,8 +44,10 @@
   function included(list){return list.filter(r=>form.include[key(r.d,r.s)])}
 
   // ---- The card itself (used for the preview and for printing) ----
+  // The giver's words: first letter capitalised so short entries ("happy christmas") look finished.
+  function cap(t){return t?t.charAt(0).toUpperCase()+t.slice(1):t}
   function cardHtml(){
-    const to=form.to.trim(),from=form.from.trim(),msg=form.message.trim();
+    const to=form.to.trim(),from=form.from.trim(),msg=cap(form.message.trim());
     let h=`<div class="gift-card gift-${form.mode}">`;
     h+=`<div class="gc-top"><span class="gc-bow" aria-hidden="true">🎁</span>${to?`<div class="gc-to">For ${esc(to)}</div>`:''}`;
     if(form.mode==='trip'){
@@ -55,15 +57,15 @@
       h+='<ol class="gc-shows">';
       for(const {d,s,c} of list){
         const part=partOf(c,d),end=endsAbout(c,d),venue=venueOf(c);
-        h+=`<li><div class="gc-when">${esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${esc(SESSION_LABEL[s]||'')} ${esc(c.time||'')}</div><div class="gc-show">${esc(title(c))}${part?` <span class="gc-part">${esc(part)}</span>`:''}</div><div class="gc-detail">${venue?esc(venue):''}${end?`${venue?' · ':''}ends about ${esc(end)}`:''}${c.seat?` · Seat ${esc(c.seat)}`:''}</div></li>`;
+        h+=`<li><div class="gc-when">${esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}<br>${esc(SESSION_LABEL[s]||'')} ${esc(c.time||'')}</div><div class="gc-show">${esc(title(c))}${part?` <span class="gc-part">${esc(part)}</span>`:''}</div><div class="gc-detail">${venue?esc(venue):''}${end?`${venue?' · ':''}ends about ${esc(end)}`:''}${c.seat?` · Seat ${esc(c.seat)}`:''}</div></li>`;
       }
       h+='</ol>';
       h+=`<p class="gc-note">This card is not a ticket. The tickets come from the ticket seller (by email or in the seller's app): bring those to the theatre.</p></div>`;
     }else{
-      const what=form.iou.trim()||`Two ${cityShort()} shows, and we'll pick the dates together`;
+      const what=cap(form.iou.trim())||`Two ${cityShort()} shows, and we'll pick the dates together`;
       h+=`<div class="gc-head">A theatre trip to ${esc(cityName())}</div></div><div class="gc-body">`;
       h+=`<div class="gc-iou">${esc(what)}</div>`;
-      if(form.when.trim())h+=`<div class="gc-iou-when">${esc(form.when.trim())}</div>`;
+      if(form.when.trim())h+=`<div class="gc-iou-when"><span class="gc-label">When</span> ${esc(cap(form.when.trim()))}</div>`;
       if(msg)h+=`<p class="gc-msg">${esc(msg)}</p>`;
       h+=`<p class="gc-note">This card is a promise, not a ticket. We'll choose the shows and dates together and book the tickets from the ticket seller. Plan it with us at musicaltripplanner.com.</p></div>`;
     }
@@ -228,20 +230,37 @@
   const mhBody=document.getElementById('mhBody');
   if(mhBody){new MutationObserver(addBanner).observe(mhBody,{childList:true,subtree:true});addBanner()}
 
-  // Reminder at the top of the planner while in gift mode.
+  // Reminder at the top of the planner while in gift mode. It walks through the steps in order and
+  // offers the card only once a show is booked (28 Nov 2026, Yuval: "Make the card now" before any
+  // show was chosen made no sense).
+  function giftStep(){
+    const list=rows();
+    if(!list.length)return {n:1,text:'<b>Step 1 of 3:</b> choose the shows for the trip in the planner below.'};
+    if(!list.some(r=>isBooked(r.c)))return {n:2,text:`<b>Step 2 of 3:</b> ${list.length} show${list.length===1?'':'s'} chosen. When you're done, press <b>Finish planning</b> to book the tickets from the ticket seller.`};
+    return {n:3,text:'<b>Step 3 of 3:</b> make the gift card for the shows you\'ve booked.'};
+  }
   function renderRibbon(){
     let r=document.getElementById('giftRibbon');
     if(!giftMode()){if(r)r.remove();return}
     const main=document.querySelector('main');if(!main)return;
     if(!r){
       r=document.createElement('div');r.id='giftRibbon';r.className='gift-ribbon';r.setAttribute('role','status');
-      r.innerHTML='<span class="gr-text"><b>🎁 Planning a gift.</b> Choose the shows, book the tickets from the ticket seller, then press <b>Finish planning</b> to make the gift card.</span><button type="button" class="gr-card">Make the card now</button><button type="button" class="gr-off" aria-label="This isn\'t a gift">✕ Not a gift</button>';
       main.prepend(r);
-      r.querySelector('.gr-card').onclick=open;
-      r.querySelector('.gr-off').onclick=()=>setGiftMode(false);
     }
+    const st=giftStep();
+    if(r.dataset.step===String(st.n)&&r.dataset.text===st.text)return;
+    r.dataset.step=String(st.n);r.dataset.text=st.text;
+    r.innerHTML=`<span class="gr-text"><b>🎁 Planning a gift.</b> ${st.text}</span>${st.n===3?'<button type="button" class="gr-card">Make the gift card</button>':''}<button type="button" class="gr-off" aria-label="This isn't a gift">✕ Not a gift</button>`;
+    const card=r.querySelector('.gr-card');if(card)card.onclick=open;
+    r.querySelector('.gr-off').onclick=()=>setGiftMode(false);
   }
   renderRibbon();
+  // Keep it up to date as shows are chosen, removed or marked as booked.
+  try{
+    if(typeof renderDays==='function'){const prevDays=renderDays;renderDays=function(){const out=prevDays.apply(this,arguments);try{renderRibbon()}catch(e){}return out}}
+    if(typeof renderDay==='function'){const prevDay=renderDay;renderDay=function(){const out=prevDay.apply(this,arguments);try{renderRibbon()}catch(e){}return out}}
+  }catch(e){}
+  document.addEventListener('click',()=>setTimeout(()=>{try{renderRibbon()}catch(e){}},0),true);
 
   // After "Yes, I'm finished", gift mode opens the dialog by itself.
   const fy=document.getElementById('finishYes');

@@ -140,6 +140,13 @@ for (const city of CITIES) {
     await page.emulateMedia({ media: "print" });
     await page.evaluate(() => document.body.classList.add("printing-gift"));
     await expect(page.locator("#giftPrintArea .gift-card")).toBeVisible();
+    // Print and PDF use solid colours only: iPhone Safari's PDF turned the see-through curtain
+    // stripes into black and white bars (28 Nov 2026).
+    const printStyle = await page.locator("#giftPrintArea .gc-top").evaluate(el => {
+      const cs = getComputedStyle(el), before = getComputedStyle(el, "::before"), head = getComputedStyle(el.querySelector(".gc-head"));
+      return { image: cs.backgroundImage, color: cs.backgroundColor, before: before.display, shadow: head.textShadow };
+    });
+    expect(printStyle).toEqual({ image: "none", color: "rgb(142, 27, 31)", before: "none", shadow: "none" });
     expect(await page.locator("#finishOverlay").evaluate(el => getComputedStyle(el).visibility)).toBe("hidden");
     await page.evaluate(() => document.body.classList.remove("printing-gift"));
     await page.emulateMedia({ media: "screen" });
@@ -150,8 +157,12 @@ for (const city of CITIES) {
     await expect(card.locator(".gc-head")).toHaveText(city.promise);
     await expect(card.locator(".gc-iou")).toContainText("we'll pick the dates together");
     await expect(card.locator(".gc-note")).toContainText("a promise, not a ticket");
-    await page.locator("#giftWhen").fill("Spring 2027");
-    await expect(card.locator(".gc-iou-when")).toHaveText("Spring 2027");
+    await page.locator("#giftWhen").fill("spring 2027");
+    await expect(card.locator(".gc-iou-when")).toHaveText("When Spring 2027"); // labelled, first letter capitalised
+    await expect(card.locator(".gc-iou-when .gc-label")).toHaveText("When");
+    // "With love from …" has a line of its own, not squeezed beside the site's name (phone, 28 Nov 2026).
+    const fromBox = await card.locator(".gc-from").boundingBox(), brandBox = await card.locator(".gc-brand").boundingBox();
+    expect(brandBox.y).toBeGreaterThanOrEqual(fromBox.y + fromBox.height - 1);
     await expect(card.locator(".gc-to")).toHaveText("For Mum");
     await expect(page.locator("#giftPrint")).toBeEnabled();
 
@@ -184,13 +195,20 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
   await expect(page.locator(".gift-banner")).toHaveCount(1);
 
-  // "Plan a gift trip" goes on to the planner, which reminds them it's a gift.
+  // "Plan a gift trip" goes on to the planner, which reminds them it's a gift and walks them
+  // through the steps in order (bug 28 Nov 2026: "Make the card now" was offered before any show
+  // was chosen, which made no sense). No card button until a show is booked.
   await openPlanner(page, CITIES[0], { from: "/?gift=1", viaBanner: true });
   const ribbon = page.locator("#giftRibbon");
   await expect(ribbon).toBeVisible();
   await expect(ribbon).toContainText("Planning a gift.");
-  await expect(ribbon).toContainText("book the tickets from the ticket seller");
+  await expect(ribbon).toContainText("Step 1 of 3");
+  await expect(ribbon).toContainText("choose the shows");
+  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
   const matinee = await chooseShow(page, "matinee");
+  await expect(ribbon).toContainText("Step 2 of 3");
+  await expect(ribbon).toContainText("book the tickets from the ticket seller");
+  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
   await chooseShow(page, "evening", [matinee]);
 
   // Finishing opens the gift dialog by itself, over "Your plan is ready".
@@ -198,12 +216,15 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await page.locator("#finishYes").click();
   await expect(page.locator("#giftTitle")).toBeVisible();
   await expect(page.locator(".gift-how")).toContainText("doesn't sell tickets");
+  await page.locator(".gift-mark").first().click(); // "I've booked it"
   await page.locator("#giftClose").click();
   await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
 
-  // "Make the card now" opens it from the planner too; "Not a gift" ends gift mode.
+  // With a show booked, the reminder offers the card; "Not a gift" ends gift mode.
   await page.locator("#returnBtn").click();
-  await page.locator("#giftRibbon .gr-card").click();
+  await expect(ribbon).toContainText("Step 3 of 3");
+  await expect(ribbon.locator(".gr-card")).toHaveText("Make the gift card");
+  await ribbon.locator(".gr-card").click();
   await expect(page.locator("#giftTitle")).toBeVisible();
   await page.locator("#giftClose").click();
   await page.locator("#giftRibbon .gr-off").click();
