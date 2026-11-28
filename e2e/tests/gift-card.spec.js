@@ -140,6 +140,13 @@ for (const city of CITIES) {
     await page.emulateMedia({ media: "print" });
     await page.evaluate(() => document.body.classList.add("printing-gift"));
     await expect(page.locator("#giftPrintArea .gift-card")).toBeVisible();
+    // Print and PDF use solid colours only: iPhone Safari's PDF turned the see-through curtain
+    // stripes into black and white bars (28 Nov 2026).
+    const printStyle = await page.locator("#giftPrintArea .gc-top").evaluate(el => {
+      const cs = getComputedStyle(el), before = getComputedStyle(el, "::before"), head = getComputedStyle(el.querySelector(".gc-head"));
+      return { image: cs.backgroundImage, color: cs.backgroundColor, before: before.display, shadow: head.textShadow };
+    });
+    expect(printStyle).toEqual({ image: "none", color: "rgb(142, 27, 31)", before: "none", shadow: "none" });
     expect(await page.locator("#finishOverlay").evaluate(el => getComputedStyle(el).visibility)).toBe("hidden");
     await page.evaluate(() => document.body.classList.remove("printing-gift"));
     await page.emulateMedia({ media: "screen" });
