@@ -132,6 +132,20 @@
     return `<button type="button" class="pc-slot${size} empty" data-date="${date}" data-slot="${s.k}" title="See the ${s.n} ${i.label.toLowerCase()} show${s.n===1?'':'s'}">${lbl}<span class="pc-slot-add">+ Choose · ${s.n} show${s.n===1?'':'s'}</span></button>`;
   }
 
+  // Christmas & New Year day pages (29 Nov 2026, marketing plan): a trip day that is one of the
+  // holidays links to that day's page (every show that day, matinee and evening, with finish times).
+  // The pages always show the next occurrence of the holiday, so only link a date within the coming
+  // year. New York has no Boxing Day page; the planner calls New York "broadway".
+  const HOLIDAYS={'12-24':['christmas-eve','Christmas Eve'],'12-25':['christmas-day','Christmas Day'],'12-26':['boxing-day','Boxing Day'],'12-31':['new-years-eve',"New Year's Eve"],'01-01':['new-years-day',"New Year's Day"]};
+  function holidayLink(d){
+    const h=HOLIDAYS[d.slice(5)];if(!h)return '';
+    const city=state.city==='london'?'london':'new-york';
+    if(city==='new-york'&&h[0]==='boxing-day')return '';
+    const today=new Date(),iso=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    if(d<iso||d>addDays(iso,364))return '';
+    return `<a class="pc-holiday" href="/${city}/${h[0]}/" target="_blank" rel="noopener" title="Every ${city==='london'?'West End':'Broadway'} show on ${esc(h[1])}, with finish times (opens in a new tab)">🎄 ${esc(h[1])}: every show that day ↗</a>`;
+  }
+
   function renderPlanCal(){
     const host=$('planCal');if(!host)return;
     const head=$('pcTrip');
@@ -153,7 +167,7 @@
       else if(!any)body='<div class="pc-empty-day">No performances listed</div>';
       else body=slotsForDay(d,list).map(s=>slotHtml(d,s)).join('');
       const filled=MH_SESSIONS.some(k=>(choices()[d]||{})[k]);
-      html+=`<div class="pc-day${filled?' has-show':''}${d===state.active?' active':''}" data-date="${d}">${num}<div class="pc-slots">${body}</div></div>`;
+      html+=`<div class="pc-day${filled?' has-show':''}${d===state.active?' active':''}" data-date="${d}">${num}<div class="pc-slots">${body}</div>${holidayLink(d)}</div>`;
     }
     html+='</div>';
     host.innerHTML=html;
