@@ -1,4 +1,4 @@
-import { CITIES, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { loadSeatPlanShows } from "../lib/seatplan.js";
@@ -8,6 +8,7 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //   /london/matinees/ /new-york/matinees/ -> ?type=matinees&city=…  (&week=<Monday> for a later week)
 //   /london/:slug/  /new-york/:slug/ -> ?type=show&city=…&slug=…  (a holiday slug such as
 //                                       christmas-eve or boxing-day is a Christmas & New Year day page)
+//   /london/running-times/ /new-york/running-times/ -> ?type=show&slug=running-times (every show's running time)
 //   /guides/  /guides/:slug/         -> ?type=guide&slug=…
 //   /about/                          -> ?type=about
 //   /go?u=…&subId1=…                 -> ?type=go  (ticket redirect, lib/go.js)
@@ -46,6 +47,8 @@ export default async function handler(req, res) {
         return res.status(503).send('<!doctype html><meta charset=utf-8><title>Temporarily unavailable</title><p style="font-family:sans-serif;padding:24px">The live schedule could not be read right now. Please try again in a few minutes, or <a href="/#/plan">open the planner</a>.</p>');
       }
     }
+    // /london/running-times/ and /new-york/running-times/: every show's running time, from the show guide.
+    else if (type === "show" && CITIES[city] && slug === RUNNING_TIMES_SLUG) html = renderRunningTimes(city);
     else if (type === "show" && CITIES[city] && HOLIDAY_DAYS[slug]) {
       // Christmas & New Year day pages: the planner schedule for the week the day falls in (the same
       // stored copy as the holiday-week matinee page), only while the day is within 8 weeks.
