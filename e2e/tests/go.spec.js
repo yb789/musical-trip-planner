@@ -99,6 +99,34 @@ test("only a fresh stamp from a real browser counts as a person's click", async 
   }
 });
 
+// The planner's fallback when neither SeatPlan nor Ticketmaster sells a show (1 Dec 2026: the
+// pantomime Peter Pan, only on London Box Office): it goes through /go too, so the click is counted,
+// and /go sends the visitor to that page unchanged — these sites pay no commission, so no Impact link.
+for (const official of [
+  { name: "London Box Office", page: "https://www.londonboxoffice.co.uk/search/day/peter-pan-tickets/2026/12/12/2/19" },
+  { name: "Broadway.com", page: "https://www.broadway.com/shows/wicked/" },
+]) {
+  test(`official fallback ${official.name}: a person's click goes through /go to that page, unchanged`, async ({ page, request }) => {
+    await page.goto("/about/");
+    await page.evaluate(href => {
+      const a = document.createElement("a");
+      a.href = href; a.textContent = "E2E official link"; a.id = "e2e-link";
+      a.style.cssText = "position:fixed;top:0;left:0;z-index:99999;background:#fff;padding:12px";
+      document.body.appendChild(a);
+    }, goUrl(official.page));
+    await page.click("#e2e-link");
+    const { url, viaContinuePage } = await reachSeller(page);
+    expect(url).toBe(official.page);
+    expect(viaContinuePage).toBe(false);
+    // A visit that is not a click gets the Continue page, named after the site, and no address.
+    const res = await apiGet(request, goUrl(official.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA } });
+    expect(res.status()).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(`Continue to ${official.name}`);
+    expect(body).not.toContain(official.page.replace(/^https:\/\//, ""));
+  });
+}
+
 test("links to other sites are refused", async ({ request }) => {
   for (const bad of ["https://example.com/", "http://www.ticketmaster.co.uk/x", "https://www.ticketmaster.co.uk.example.com/x", "https://seatplan.com.evil.example/", "javascript:alert(1)", ""]) {
     const res = await apiGet(request, `/go?u=${encodeURIComponent(bad)}&nt=1`, { maxRedirects: 0, headers: { "user-agent": BROWSER_UA, "sec-fetch-user": "?1" } });

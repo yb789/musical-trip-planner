@@ -22,7 +22,9 @@ const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "";
 export const bypassHeaders = BYPASS ? { "x-vercel-protection-bypass": BYPASS } : {};
 
 // Where a ticket click must end up: the Impact tracking links, or (never expected) the sellers themselves.
-export const SELLER_HOST = /(^|\.)(evyy\.net|sjv\.io|ticketmaster\.com|ticketmaster\.co\.uk|seatplan\.com)$/;
+// London Box Office and Broadway.com (the planner's fallback when neither seller has the show, through
+// /go since 1 Dec 2026) are stubbed too, so the tests never open them for real.
+export const SELLER_HOST = /(^|\.)(evyy\.net|sjv\.io|ticketmaster\.com|ticketmaster\.co\.uk|seatplan\.com|londonboxoffice\.co\.uk|broadway\.com)$/;
 export const IMPACT = {
   "ticketmaster-uk": /^https:\/\/ticketmaster\.evyy\.net\/c\/7761524\/1965662\/24023\?/,
   "ticketmaster-us": /^https:\/\/ticketmaster\.evyy\.net\/c\/7761524\/264167\/4272\?/,
