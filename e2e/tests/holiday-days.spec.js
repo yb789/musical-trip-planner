@@ -84,6 +84,37 @@ test.describe("Christmas & New Year day pages", () => {
     expect(r.week).toContain('see <a href="/london/christmas-eve/">Christmas Eve</a>, <a href="/london/christmas-day/">Christmas Day</a> and <a href="/london/boxing-day/">Boxing Day</a>');
   });
 
+  test("a Ticketmaster button with no performance stays hidden (no dead buttons)", async ({ page }) => {
+    // Bug on the live site (1 Dec 2026): on /london/christmas-eve/ Ticketmaster had nothing for
+    // Pinocchio, The Phantom of the Opera and The Lion King, so /api/tm-link gave no link and the
+    // button kept its hidden attribute, but the chip style (display:inline-flex) showed it anyway:
+    // a blue "Ticketmaster" button that did nothing when tapped.
+    test.skip(!LOCAL, CODE_ONLY);
+    const html = inSite(`import { renderHolidayDay } from "./lib/site-pages.js";
+      const now = new Date("2026-11-27T10:00:00Z");
+      const data = { start: "2026-12-21", end: "2026-12-27", refreshedAt: "2026-11-27T03:00:00Z",
+        shows: [{ name: "Wicked", venue: "Apollo Victoria Theatre" }],
+        schedule: { "2026-12-24": [["Wicked", "14:30"]], "2026-12-26": [["Wicked", "19:30"]] } };
+      const spShows = [{ name: "Wicked", href: "https://seatplan.com/london/wicked-tickets/" }];
+      console.log(JSON.stringify(renderHolidayDay("london", "christmas-eve", data, { now, spShows })));`);
+    // Ticketmaster has no performance: the lookup answers with an empty link.
+    await page.route("**/api/tm-link**", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: "" }) }));
+    // The rendered page is served as is; its other files (scripts, styles, icons) are left empty.
+    await page.route("https://musicaltripplanner.test/**", r => {
+      const u = new URL(r.request().url());
+      if (u.pathname.startsWith("/api/tm-link")) return r.fallback();
+      if (u.pathname === "/london/christmas-eve/") return r.fulfill({ status: 200, contentType: "text/html", body: html });
+      return r.fulfill({ status: 204, body: "" });
+    });
+    await page.goto("https://musicaltripplanner.test/london/christmas-eve/");
+    await page.waitForLoadState("networkidle");
+    const tm = page.locator("a.chip.tm");
+    await expect(tm).toHaveCount(1);
+    await expect(tm).toBeHidden();
+    // The SeatPlan button for the same performance is still there.
+    await expect(page.locator("a.chip.sp")).toBeVisible();
+  });
+
   test("the live pages load, link each other and their ticket buttons reach the sellers", async ({ page, context }) => {
     test.skip(LOCAL, "the day pages read the live schedule");
     for (const [city, days] of [["london", LONDON], ["new-york", NEW_YORK]]) {
@@ -111,6 +142,11 @@ test.describe("Christmas & New Year day pages", () => {
       await page.goto(url);
       const tm = page.locator("a.chip.tm:not([hidden])");
       await tm.first().waitFor({ timeout: 8000 }).catch(() => {});
+      // A Ticketmaster button with no link must not be on screen (1 Dec 2026: dead buttons).
+      await page.waitForLoadState("networkidle").catch(() => {});
+      for (const a of await page.locator("a.chip.tm").all()) {
+        if (await a.isVisible()) expect(await a.getAttribute("href"), `${url}: a Ticketmaster button with no link is visible`).toBeTruthy();
+      }
       for (const a of (await tm.all()).slice(0, 3)) await expect(a).toHaveAttribute("href", /^\/go\?u=https%3A%2F%2F[^&]+&subId1=holiday-[a-z0-9-]+$/);
       const sp = page.locator("a.chip.sp").first();
       if (!clicked && await sp.count()) {
