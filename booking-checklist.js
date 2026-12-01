@@ -25,6 +25,9 @@
   function partOf(c,d){try{return typeof partLabel==='function'?partLabel(c.name,c.time,d):''}catch(e){return ''}}
 
   // Where this performance can be bought. src tags the affiliate subId (planner- / book-).
+  // 2026-12-01: the official site (London Box Office, Broadway.com) also goes through /go, so the click is
+  // counted like the others; /go sends it on unchanged (no commission). Other addresses stay as they are.
+  function officialTracked(url,name,src){if(!/^https:\/\/([a-z0-9-]+\.)*(londonboxoffice\.co\.uk|broadway\.com)\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
   function sellers(c,d,src){
     const out=[];if(!c)return out;
     const sp=typeof ticketLinkFor==='function'?ticketLinkFor(c):'';
@@ -34,7 +37,7 @@
     if(tm)out.push({id:'ticketmaster',name:'Ticketmaster',cls:'tm-link',url:tm.replace(/([?&]subId1=)planner-/,'$1'+src+'-'),sponsored:true});
     if(!out.length){
       const official=typeof officialTicketFor==='function'?officialTicketFor(c):'';
-      if(official)out.push({id:'official',name:'the official ticket site',label:'Official tickets',cls:'official',url:official});
+      if(official)out.push({id:'official',name:'the official ticket site',label:'Official tickets',cls:'official',url:officialTracked(official,c.name,src)});
       else{const v=c.venueUrl||c.infoUrl;if(v)out.push({id:'venue',name:'the theatre website',label:'Theatre website',cls:'venue-link',url:v})}
     }
     return out;
