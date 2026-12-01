@@ -85,8 +85,10 @@ for (const city of CITIES) {
       const sellers = page.locator("button.book-seller");
       expect(await sellers.count()).toBeGreaterThanOrEqual(2);
 
-      // Ticket button -> "Buy tickets" dialog -> link through /go -> the seller.
-      await sellers.first().click();
+      // Ticket button -> "Buy tickets" dialog -> link through /go -> the seller. A SeatPlan or
+      // Ticketmaster button: a show neither sells (1 Dec 2026: the pantomime Peter Pan, first West End
+      // matinee on 11 Dec) only has its official site, which the seller stub can't stand in for here.
+      await page.locator("button.book-seller[data-seller=seatplan], button.book-seller[data-seller=ticketmaster]").first().click();
       await expect(page.locator("#leaveTitle")).toBeVisible();
       // The box names what was chosen and reminds the buyer to check it on the seller's page.
       await expect(page.locator("#leaveShow")).toContainText(/\d{1,2}:\d{2}/);

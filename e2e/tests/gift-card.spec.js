@@ -83,8 +83,10 @@ for (const city of CITIES) {
     // "Book it first" opens the usual Buy tickets box, on top of this dialog; the giver can come back.
     await dialog.locator(".gift-book").first().click();
     await expect(page.locator("#leaveTitle")).toBeVisible();
-    const go = dialog.page().locator("#leaveSellers a").first();
-    expect(new URL(await go.getAttribute("href"), page.url()).pathname).toBe("/go");
+    // Every seller link goes through /go, the official site too when neither seller has the show.
+    const links = dialog.page().locator("#leaveSellers a");
+    expect(await links.count()).toBeGreaterThan(0);
+    for (const a of await links.all()) expect(new URL(await a.getAttribute("href"), page.url()).pathname).toBe("/go");
     await page.locator("#leaveStay").click();
     await expect(page.locator("#leaveTitle")).toBeHidden();
     await expect(page.locator("#giftTitle")).toBeVisible();
