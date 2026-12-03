@@ -1,5 +1,5 @@
 // Own usage counter: sends small anonymous beacons to /api/event (no cookies, no IP stored).
-// Counts: page views (with the referring site's host name, or the utm_source name of our own links), dates chosen, finished, exports, share,
+// Counts: the steps of "Help me choose", page views (with the referring site's host name, or the utm_source name of our own links), dates chosen, finished, exports, share,
 // ticket (affiliate) clicks, shared plan opened. The server adds the visitor's country from Vercel's
 // geolocation header; the IP address itself is never stored.
 // Opt out on this browser: open any page with ?notrack=1 (undo with ?notrack=0). Used to keep the
