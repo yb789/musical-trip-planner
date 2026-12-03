@@ -378,3 +378,27 @@ test.describe("files other services rely on", () => {
     }
   });
 });
+
+// My Neighbour Totoro is a play with live music, not a musical (3 Dec 2026: Yuval asked to check; its
+// own listings call it a stage play). As a play it shows in the planner with the Plays box ticked,
+// sits under Plays on the West End page and is left out of the musical-only lists.
+test.describe("My Neighbour Totoro is a play", () => {
+  test("the London guide lists it as a play", async () => {
+    const shows = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../../data/shows-london.json", import.meta.url), "utf8")).shows;
+    expect(shows.find(s => s.id === "my-neighbour-totoro").kind).toBe("play");
+  });
+  test("the West End page has it under Plays, and its own page still opens", async ({ page }) => {
+    const res = await page.goto("/london/");
+    expect(res.status()).toBe(200);
+    const html = await page.content();
+    const plays = html.indexOf(">Plays</h2>");
+    expect(plays, "the page has a Plays heading").toBeGreaterThan(-1);
+    expect(html.indexOf("/london/my-neighbour-totoro/", plays), "Totoro is listed after the Plays heading").toBeGreaterThan(plays);
+    expect(html.slice(0, plays)).not.toContain('href="/london/my-neighbour-totoro/"');
+    if (!LOCAL) {
+      const show = await page.goto("/london/my-neighbour-totoro/");
+      expect(show.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("My Neighbour Totoro");
+    }
+  });
+});
