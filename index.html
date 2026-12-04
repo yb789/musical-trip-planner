@@ -7,6 +7,7 @@
 <meta name="description" content="Free West End and Broadway trip planner: pick your dates, see which musicals play each day, choose a matinee and an evening show, and export your itinerary.">
 <link rel="canonical" href="https://musicaltripplanner.com/">
 <meta name="theme-color" content="#17130f">
+<meta name="p:domain_verify" content="28861891a15be993230a3d2ac98e80bd"/>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Musical Trip Planner">
 <meta property="og:title" content="Musical Trip Planner — plan West End & Broadway shows by date">
@@ -61,7 +62,7 @@ button{min-height:44px}.pick{min-height:40px}.day-btn{min-width:64px}.tab{flex:1
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>Musical Trip Planner</h1><p>Plan West End or Broadway shows: a matinee and an evening show each day, or three when the times allow.</p><div class="badge">Live date-specific schedules · duplicate musicals require confirmation</div></div></header>
+<header><div class="wrap"><a class="home-link" href="#/start">← Start screen</a><h1>Musical Trip Planner</h1><p>Plan West End or Broadway shows: a matinee and an evening show each day, or three when the times allow.</p><div class="badge">Live date-specific schedules · duplicate musicals require confirmation</div></div></header>
 
 <div id="dateOverlay" class="overlay"><div class="modal"><h2>Choose your city and trip dates</h2><p class="small">Choose London or New York and the date range you want to plan. The planner will search live musical schedules for that city and those dates.</p><div class="field city-field"><label for="startCity">City</label><select id="startCity"><option value="london">🇬🇧 London · West End</option><option value="broadway">🗽 New York · Broadway</option></select></div><div class="date-grid"><div class="field"><label>From</label><input id="startInput" type="date"></div><div class="field"><label>To</label><input id="endInput" type="date"></div></div><div id="dateError" class="error"></div><div class="actions"><button id="continueBtn" class="primary">Continue to planner</button></div></div></div>
 <div id="loadingOverlay" class="overlay hidden"><div class="modal"><div class="spinner"></div><h2>Searching live musical schedules…</h2><p id="loadingText" class="small"></p></div></div>

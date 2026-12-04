@@ -251,9 +251,11 @@ test.describe("Broadway shows added 20 Nov 2026", () => {
   });
 });
 
-// Show pages: a "Tickets from £X: choose a date" button at the top jumps to the dated ticket links
-// (most ticket clicks come from show pages). It only appears when there are dated ticket links to
-// jump to, and the price is the lowest "from" price Ticketmaster lists, if it lists one.
+// Show pages: a ticket entry at the top leads to the dated ticket links (most ticket clicks come from
+// show pages). Since 27 Nov 2026 (PR #110) that is the "Next performances" box: direct ticket buttons
+// for the next matinee and evening, and "Other dates ↓" to the table. The older "Tickets from £X:
+// choose a date ↓" button is only shown when the box isn't (no bookable upcoming performance with a
+// start time). Nothing at the top when there are no dated ticket links.
 test.describe("show page ticket button", () => {
   test("it leads to the dated ticket links, or is absent when there are none", async ({ page }) => {
     for (const path of ["/london/wicked/", "/new-york/wicked/", "/london/the-phantom-of-the-opera/", "/new-york/hamilton/"]) {
@@ -263,10 +265,41 @@ test.describe("show page ticket button", () => {
       // the dates table wider than a phone, so Chrome zoomed the page out and taps landed one row off.
       const widths = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       expect(widths[0], `${path} is wider than the screen`).toBeLessThanOrEqual(widths[1]);
-      const button = page.locator("a.btn.tix");
+      const button = page.locator('a.btn.tix[href="#dates"]');
+      const box = page.locator("#nextTickets");
       const goLinks = page.locator('#dates a[href^="/go?"]');
       if (!(await goLinks.count())) {
         await expect(button, `${path}: no dated ticket links, so no ticket button`).toHaveCount(0);
+        await expect(box, `${path}: no dated ticket links, so no ticket box`).toHaveCount(0);
+        continue;
+      }
+      // Every time in the table offers Ticketmaster, and SeatPlan where SeatPlan lists the show (27 Nov 2026).
+      const tmChips = page.locator('#dates a.chip.tm[href^="/go?"]'), spChips = page.locator('#dates a.chip.sp[href^="/go?"]');
+      expect(await tmChips.count(), `${path}: no Ticketmaster buttons in the dates table`).toBeGreaterThan(0);
+      if (await spChips.count()) {
+        const sp = new URL(new URL(await spChips.first().getAttribute("href"), page.url()).searchParams.get("u"));
+        expect(sp.pathname, `${path}: SeatPlan button is not a dated performance page`).toMatch(/-tickets\/tickets\/\d{1,2}-[a-z]{3}-\d{4}\/\d{1,2}-\d{2}(am|pm)\/$/);
+      }
+      if (await box.count()) {
+        // The box replaces the old button: never both.
+        await expect(button, `${path}: the box and the old button are both shown`).toHaveCount(0);
+        const tix = box.locator("a.btn.tix");
+        expect(await tix.count(), `${path}: the box has no ticket button`).toBeGreaterThan(0);
+        for (const a of await tix.all()) {
+          await expect(a).toHaveAttribute("href", /^\/go\?u=https%3A%2F%2F[^&]+&subId1=top-[a-z0-9-]+$/);
+          // Since 27 Nov 2026 each slot has equal Ticketmaster and SeatPlan buttons; the price is
+          // in the line above them, not on a button.
+          await expect(a).toHaveText(/^(Ticketmaster|SeatPlan) ↗$/);
+        }
+        // A price in the box is the price of that performance, so it's in the table too.
+        if (/from [£$]\d/.test(await box.textContent())) {
+          await expect(box.locator(".from").first()).toHaveText(/^Tickets from [£$]\d+(\.\d\d)?/);
+          await expect(page.locator("#dates")).toContainText(/from [£$]\d/);
+        }
+        const other = box.getByRole("link", { name: "Other dates ↓" });
+        await other.click();
+        await expect(page).toHaveURL(/#dates$/);
+        await expect(goLinks.first()).toBeInViewport();
         continue;
       }
       await expect(button).toHaveCount(1);
@@ -342,6 +375,30 @@ test.describe("files other services rely on", () => {
       expect(h["content-security-policy"], path).toContain("default-src 'self'");
       expect(h["x-content-type-options"], path).toBe("nosniff");
       expect(h["x-frame-options"], path).toBe("DENY");
+    }
+  });
+});
+
+// My Neighbour Totoro is a play with live music, not a musical (3 Dec 2026: Yuval asked to check; its
+// own listings call it a stage play). As a play it shows in the planner with the Plays box ticked,
+// sits under Plays on the West End page and is left out of the musical-only lists.
+test.describe("My Neighbour Totoro is a play", () => {
+  test("the London guide lists it as a play", async () => {
+    const shows = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../../data/shows-london.json", import.meta.url), "utf8")).shows;
+    expect(shows.find(s => s.id === "my-neighbour-totoro").kind).toBe("play");
+  });
+  test("the West End page has it under Plays, and its own page still opens", async ({ page }) => {
+    const res = await page.goto("/london/");
+    expect(res.status()).toBe(200);
+    const html = await page.content();
+    const plays = html.indexOf(">Plays</h2>");
+    expect(plays, "the page has a Plays heading").toBeGreaterThan(-1);
+    expect(html.indexOf("/london/my-neighbour-totoro/", plays), "Totoro is listed after the Plays heading").toBeGreaterThan(plays);
+    expect(html.slice(0, plays)).not.toContain('href="/london/my-neighbour-totoro/"');
+    if (!LOCAL) {
+      const show = await page.goto("/london/my-neighbour-totoro/");
+      expect(show.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("My Neighbour Totoro");
     }
   });
 });

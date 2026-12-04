@@ -70,6 +70,16 @@ for (const seller of SELLERS) {
       const asFollower = await apiGet(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA } });
       expect(asFollower.status()).toBe(200);
       expect(await asFollower.text()).not.toMatch(/evyy\.net|sjv\.io/);
+      // 4 Dec 2026: a program that copies a browser's request headers, including the one a real click
+      // sends (Sec-Fetch-User), without ever opening a page. About 8,800 such "clicks" in 30 days went
+      // on to Ticketmaster from the Broadway show pages. Without the stamp the site's own script puts on
+      // a link when a person taps it, the header alone must not be enough.
+      const asCopycat = await apiGet(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA, "sec-fetch-user": "?1", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" } });
+      expect(asCopycat.status(), "a request with a click header but no stamp was sent on to the seller").toBe(200);
+      expect(asCopycat.headers()["location"]).toBeUndefined();
+      const copycatHtml = await asCopycat.text();
+      expect(copycatHtml).toContain(`Continue to ${seller.label}`);
+      expect(copycatHtml).not.toMatch(/evyy\.net|sjv\.io/);
       // Even pressing the button does nothing for a crawler.
       const pressed = await apiPost(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": "Mozilla/5.0 (compatible; ExampleBot/1.0)" } });
       expect(pressed.status()).toBe(200);
@@ -98,6 +108,34 @@ test("only a fresh stamp from a real browser counts as a person's click", async 
     expect(await res.text(), what).not.toMatch(/evyy\.net|sjv\.io/);
   }
 });
+
+// The planner's fallback when neither SeatPlan nor Ticketmaster sells a show (1 Dec 2026: the
+// pantomime Peter Pan, only on London Box Office): it goes through /go too, so the click is counted,
+// and /go sends the visitor to that page unchanged — these sites pay no commission, so no Impact link.
+for (const official of [
+  { name: "London Box Office", page: "https://www.londonboxoffice.co.uk/search/day/peter-pan-tickets/2026/12/12/2/19" },
+  { name: "Broadway.com", page: "https://www.broadway.com/shows/wicked/" },
+]) {
+  test(`official fallback ${official.name}: a person's click goes through /go to that page, unchanged`, async ({ page, request }) => {
+    await page.goto("/about/");
+    await page.evaluate(href => {
+      const a = document.createElement("a");
+      a.href = href; a.textContent = "E2E official link"; a.id = "e2e-link";
+      a.style.cssText = "position:fixed;top:0;left:0;z-index:99999;background:#fff;padding:12px";
+      document.body.appendChild(a);
+    }, goUrl(official.page));
+    await page.click("#e2e-link");
+    const { url, viaContinuePage } = await reachSeller(page);
+    expect(url).toBe(official.page);
+    expect(viaContinuePage).toBe(false);
+    // A visit that is not a click gets the Continue page, named after the site, and no address.
+    const res = await apiGet(request, goUrl(official.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA } });
+    expect(res.status()).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(`Continue to ${official.name}`);
+    expect(body).not.toContain(official.page.replace(/^https:\/\//, ""));
+  });
+}
 
 test("links to other sites are refused", async ({ request }) => {
   for (const bad of ["https://example.com/", "http://www.ticketmaster.co.uk/x", "https://www.ticketmaster.co.uk.example.com/x", "https://seatplan.com.evil.example/", "javascript:alert(1)", ""]) {

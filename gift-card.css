@@ -1,0 +1,63 @@
+/* "Make it a gift" (gift-card.js). */
+.gift-entry{margin:18px 0 6px;padding:14px 16px;border:1px dashed #c9a46a;border-radius:14px;background:#fdf7ec}
+.gift-entry h3{margin:0 0 4px}
+.gift-entry p{margin:0 0 10px}
+#giftBtn{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+#giftOverlay{z-index:10001}
+#leaveOverlay{z-index:10002}
+.gift-modal{width:min(680px,100%)}
+.gift-modal h3{font-size:17px;margin:18px 0 8px}
+.gift-how{background:#f5f1e8;border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.45}
+.gift-how ol{margin:6px 0 0;padding-left:20px}
+.gift-how li{margin:4px 0}
+.gift-modes{border:0;margin:14px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gift-modes legend{font-weight:700;font-size:17px;margin-bottom:8px;padding:0}
+.gift-modes label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;cursor:pointer;font-size:14.5px}
+.gift-modes label:has(input:checked){border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);background:#f1f7f3}
+.gift-modes input{margin-top:4px}
+.gift-modes small{color:var(--muted)}
+.gift-none{background:#fff4e5;border:1px solid #f0c27a;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 10px}
+.gift-shows{list-style:none;margin:0;padding:0}
+.gift-shows li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.gift-shows label{display:flex;gap:8px;align-items:center;flex:1 1 260px;cursor:pointer}
+.gift-show-when{color:var(--muted)}
+.gift-status{font-size:13px;font-weight:700;border-radius:999px;padding:2px 9px}
+.gift-status.ok{background:#e3efe8;color:var(--green)}
+.gift-status.no{background:#fbe9e4;color:#9a2c19}
+.gift-shows button{font-size:13px;padding:5px 10px}
+.gift-names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gift-modal .field{margin-bottom:10px}
+.gift-modal textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink);resize:vertical}
+.gift-warn{background:#fff4e5;border:1px solid #f0c27a;border-radius:10px;padding:9px 12px;font-size:14px;margin:12px 0 0}
+.gift-warn.stop{background:#fbe9e4;border-color:#e3a28f}
+.gift-preview{border:1px solid var(--line);border-radius:14px;background:#efe9dd;padding:14px}
+@media (max-width:560px){.gift-modes,.gift-names{grid-template-columns:1fr}}
+
+#giftPrintArea{display:none}
+
+@media print{
+  html:has(body.printing-gift),body.printing-gift{background:#fff!important}
+  body.printing-gift>*:not(#giftPrintArea){display:none!important}
+  body.printing-gift #giftPrintArea,body.printing-gift #giftPrintArea *{visibility:visible!important}
+  body.printing-gift #giftPrintArea{display:block!important;position:static;width:100%;padding:0;background:#fff}
+  body.printing-gift .gc-head{font-size:36px}
+  body.printing-gift .gc-show{font-size:28px}
+  body.printing-gift .gc-msg{font-size:20px}
+  body.printing-gift #giftPrintArea .gift-card{max-width:165mm;margin:10mm auto 0;box-shadow:none}
+}
+
+/* Christmas banner on the opening screen, and the gift-mode reminder in the planner. */
+.gift-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px;margin:16px 0 4px;padding:14px 18px;border-radius:16px;color:#fff4d6;border:2px solid #c9a24b;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 7px,rgba(255,255,255,.04) 7px 14px,rgba(0,0,0,.07) 14px 22px),linear-gradient(180deg,#5e0f12,#8e1b1f 60%,#a32228);box-shadow:0 6px 18px rgba(94,15,18,.25)}
+.gift-banner .gb-text{flex:1 1 300px;font-size:15px;line-height:1.45}
+.gift-banner .gb-text b{display:block;font-family:Georgia,serif;font-size:20px;color:#fff7e0;margin-bottom:2px}
+.gift-banner .gb-on{display:none;color:#f3d48a;font-weight:700}
+.gift-banner.on .gb-on{display:block}
+.gift-banner.on .gb-text>span:not(.gb-on){display:none}
+.gift-banner .gb-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.gift-banner .gb-start{background:#e3b95a;color:#3d0a0c;border:0;border-radius:999px;padding:10px 18px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 2px 0 #a37d2c}
+.gift-banner .gb-start:hover{background:#f0c86a}
+.gift-banner .gb-how{color:#f3d48a;font-weight:700;font-size:14px}
+.gift-ribbon{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 12px 0;padding:10px 14px;border-radius:12px;background:#fdf3e1;border:1px solid #e3b95a;font-size:14.5px}
+.gift-ribbon .gr-text{flex:1 1 280px}
+.gift-ribbon button{font-size:13.5px;padding:6px 12px}
+.gift-ribbon .gr-card{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}

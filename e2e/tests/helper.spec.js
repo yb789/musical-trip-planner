@@ -1,21 +1,291 @@
 // "Help me choose": four questions, then a shortlist that carries into the planner.
-import { test, expect } from "./fixtures.js";
+// 3 Dec 2026: the mood question takes one or two answers (with a Next button), the heart is a
+// labelled Keep button, the last button says where it goes, shows level on points are no longer
+// ordered by alphabet, Off-Broadway musicals follow their tick box, and each step is counted.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { test, expect, LOCAL } from "./fixtures.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8" }));
+const CODE_ONLY = "checks the site's code; runs with the local copy, where the site's packages are installed";
+const guide = city => JSON.parse(fs.readFileSync(path.join(ROOT, "data", `shows-${city}.json`), "utf8")).shows;
+
+const QUESTIONS = ["Who’s coming?", "What kind of night out?", "A classic, or something newer?", "How many shows are you planning to see?"];
+const MOODS = "What kind of night out?";
+const title = page => page.locator("#mhTitle");
+const option = page => page.locator("button.mh-option");
+const titles = page => page.locator(".mh-show-title").allTextContents();
+
+// Answers every question with its first option. The mood question needs Next.
+async function answerAll(page) {
+  for (const question of QUESTIONS) {
+    await expect(title(page)).toHaveText(question);
+    await option(page).first().click();
+    if (question === MOODS) await page.getByRole("button", { name: "Next →" }).click();
+  }
+}
+// Opens the shortlist directly, as a browser that answered the quiz before.
+async function openResults(page, saved) {
+  await page.addInitScript(s => { try { localStorage.setItem("musicalPlannerHelper", JSON.stringify(s)); } catch {} }, saved);
+  await page.goto("/#/helper/results");
+  await expect(title(page)).toContainText("Your shortlist for");
+}
 
 for (const [button, area] of [["London · West End", "London"], ["New York · Broadway", "New York"]]) {
   test(`helper gives a shortlist for ${area}`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: button, exact: true }).click();
     await page.locator("button.mh-card.mh-feature").click();
-    for (const question of ["Who’s coming?", "What kind of night out?", "A classic, or something newer?", "How many shows are you planning to see?"]) {
-      await expect(page.locator("#mhTitle")).toHaveText(question);
-      await page.locator("button.mh-option").first().click();
-    }
-    await expect(page.locator("#mhTitle")).toContainText(`Your shortlist for ${area}`);
+    await answerAll(page);
+    await expect(title(page)).toContainText(`Your shortlist for ${area}`);
     const hearts = page.locator("button.mh-heart");
     expect(await hearts.count()).toBeGreaterThanOrEqual(3);
+    // The heart says what it does, and the footer says what happens to the shows.
+    await expect(hearts.first()).toHaveText("Keep");
+    await expect(page.locator(".mh-footer")).toContainText("None picked yet");
+    await expect(page.locator(".mh-footer")).toContainText("will be marked ♥ in the planner");
     await hearts.first().click();
-    // On to the planner: the choose-dates screen for the same city.
-    await page.locator("button.mh-btn.primary").click();
+    await expect(hearts.first()).toHaveText("Keeping");
+    await expect(page.locator(".mh-footer")).toContainText("Keeping 1 of");
+    await expect(page.getByText("The helper suggests musicals only")).toBeVisible();
+    // On to the planner: the choose-dates screen for the same city, and the button says so.
+    await expect(page.locator(".mh-footer button.mh-btn.primary")).toHaveText("Choose my dates →");
+    await page.locator(".mh-footer button.mh-btn.primary").click();
     await expect(page.locator("#continueBtn")).toBeVisible();
+    await expect(page.locator("#mhDateNote")).toContainText("Your shortlist:");
   });
 }
+
+test("the opening screen has a plain link into the helper, and the planner card says what it is for", async ({ page }) => {
+  await page.goto("/#/start");
+  await expect(page.locator('button.mh-card[data-act="know"] .mh-card-title')).toHaveText("I know what I want to see");
+  await page.getByRole("button", { name: "Not sure what to see? Help me choose →" }).click();
+  await expect(title(page)).toHaveText(QUESTIONS[0]);
+});
+
+test("the mood question takes one or two answers", async ({ page }) => {
+  await page.goto("/#/helper");
+  await option(page).first().click();
+  await expect(title(page)).toHaveText(MOODS);
+  const next = page.getByRole("button", { name: "Next →" });
+  const pressed = () => page.locator('button.mh-option[aria-pressed="true"] b').allTextContents();
+  await expect(next).toBeDisabled();
+  await page.getByRole("button", { name: /^Big spectacle/ }).click();
+  await expect(title(page)).toHaveText(MOODS); // stays on the question
+  await expect(next).toBeEnabled();
+  await page.getByRole("button", { name: /^Feel-good and singalong/ }).click();
+  expect(await pressed()).toEqual(["Big spectacle", "Feel-good and singalong"]);
+  // A third choice replaces the earliest one; tapping a chosen one again switches it off.
+  await page.getByRole("button", { name: /^A moving story/ }).click();
+  expect(await pressed()).toEqual(["Feel-good and singalong", "A moving story"]);
+  await page.getByRole("button", { name: /^A moving story/ }).click();
+  expect(await pressed()).toEqual(["Feel-good and singalong"]);
+  await page.getByRole("button", { name: /^Funny and irreverent/ }).click();
+  await next.click();
+  await expect(title(page)).toHaveText(QUESTIONS[2]);
+  await option(page).last().click();
+  await expect(title(page)).toHaveText(QUESTIONS[3]);
+  // The last question says how long the list will be.
+  await expect(option(page).first()).toContainText("We’ll suggest 3 to choose from");
+  await option(page).first().click();
+  await expect(page.locator(".mh-sub").first()).toContainText("feel-good + funny and irreverent");
+  expect((await titles(page)).length).toBe(3);
+});
+
+test("a saved answer from before the change (one mood, not a list) still opens the shortlist", async ({ page }) => {
+  await openResults(page, { city: "london", ans: { who: "solo", vibe: "edgy", known: "either", count: "some" } });
+  expect((await titles(page)).length).toBe(5);
+  await expect(page.locator(".mh-sub").first()).toContainText("funny and irreverent");
+});
+
+test("shows level on points are not ordered by alphabet: another browser gets another order", async ({ browser, baseURL }) => {
+  const edgy = new Set(guide("london").filter(g => (g.vibes || []).includes("edgy")).map(g => g.title));
+  const lists = new Set();
+  for (const seed of [11, 222, 3333, 44444, 555555, 6666666]) {
+    const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+    const page = await context.newPage();
+    await page.addInitScript(() => { try { localStorage.setItem("mtpNoTrack", "1"); } catch {} });
+    await openResults(page, { city: "london", ans: { who: "solo", vibe: ["edgy"], known: "either", count: "few" }, seed });
+    const list = await titles(page);
+    expect(list.length).toBe(3);
+    // The points still decide who is on the list: every show is a funny and irreverent one.
+    for (const t of list) expect(edgy.has(t), `${t} is tagged funny and irreverent`).toBe(true);
+    // The same browser gets the same list again.
+    await page.reload();
+    await expect(title(page)).toContainText("Your shortlist for");
+    expect(await titles(page)).toEqual(list);
+    lists.add(list.join(" | "));
+    await context.close();
+  }
+  expect(lists.size).toBeGreaterThan(1);
+});
+
+test("why it fits says what matched and what did not", async ({ page }) => {
+  // Family + big spectacle + newer, 8 shows: the list is longer than the perfect matches.
+  await openResults(page, { city: "london", ans: { who: "family", vibe: ["spectacle"], known: "new", count: "many" }, seed: 7 });
+  const why = await page.locator(".mh-why").allTextContents();
+  expect(why.length).toBe(8);
+  expect(new Set(why).size).toBeGreaterThan(1); // not the same line on every card
+  expect(why.some(w => / But /.test(w) || /though/.test(w))).toBe(true);
+  for (const w of why) expect(w).toMatch(/^Why it fits: .+\.$/);
+});
+
+test("Off-Broadway musicals are suggested only when their box is ticked", async ({ page }) => {
+  const off = new Set(guide("broadway").filter(g => g.offBroadway && (!g.kind || g.kind === "musical")).map(g => g.title));
+  expect(off.size).toBeGreaterThan(0);
+  const seen = async kinds => {
+    const all = new Set();
+    for (const vibe of ["spectacle", "feelgood", "emotional", "edgy"]) {
+      await page.evaluate(s => localStorage.setItem("musicalPlannerHelper", JSON.stringify(s)),
+        { city: "broadway", kinds, seed: 5, ans: { who: "solo", vibe: [vibe], known: "new", count: "many" } });
+      await page.goto("/about/");
+      await page.goto("/#/helper/results");
+      await expect(title(page)).toContainText("Your shortlist for New York");
+      for (const t of await titles(page)) all.add(t);
+    }
+    return [...all];
+  };
+  await page.goto("/#/start");
+  const without = await seen(["musical"]);
+  expect(without.length).toBeGreaterThan(5);
+  expect(without.filter(t => off.has(t))).toEqual([]);
+  const withBox = await seen(["musical", "offbroadway"]);
+  expect(withBox.filter(t => off.has(t)).length).toBeGreaterThan(0);
+});
+
+test("each step of the helper is counted", async ({ page }) => {
+  await page.goto("/#/start");
+  // Test browsers are opted out of the counter, so listen in its place.
+  await page.evaluate(() => { window.__steps = []; window.mtpTrack = (ev, extra) => window.__steps.push(`${ev}:${(extra || {}).city || ""}`); });
+  await page.locator("button.mh-card.mh-feature").click();
+  await answerAll(page);
+  await expect(title(page)).toContainText("Your shortlist for");
+  await page.locator(".mh-footer button.mh-btn.primary").click();
+  await expect(page.locator("#continueBtn")).toBeVisible();
+  expect(await page.evaluate(() => window.__steps)).toEqual(
+    ["helper_start", "helper_q2", "helper_q3", "helper_q4", "helper_results", "helper_plan"].map(e => `${e}:london`));
+});
+
+test("the counter accepts the helper's steps and the daily email shows them", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const r = inSite(`import { normalizeEvent } from "./lib/events.js"; import { yesterdayLines } from "./lib/daily-report.js";
+    const names = ["helper_start", "helper_q2", "helper_q3", "helper_q4", "helper_results", "helper_plan"];
+    const ok = names.map(event => normalizeEvent({ event, page: "/", city: "london" })).filter(Boolean).map(e => e.event);
+    const day = "2026-12-02", ev = (event, visitors) => ({ day, event, n: visitors + 1, visitors });
+    const lines = yesterdayLines({ date: "2026-12-03T04:00:00Z", site: { recent: { referrers: [], goShows: [], events: [ev("pageview", 40),
+      ev("helper_start", 10), ev("helper_q2", 9), ev("helper_q3", 8), ev("helper_q4", 8), ev("helper_results", 7), ev("helper_plan", 5)] } } });
+    const quiet = yesterdayLines({ date: "2026-12-03T04:00:00Z", site: { recent: { events: [ev("pageview", 3)], referrers: [], goShows: [] } } });
+    console.log(JSON.stringify({ ok, names, lines, quiet }));`);
+  expect(r.ok).toEqual(r.names);
+  expect(r.lines).toContain("Help me choose: 10 started → question 2: 9 → question 3: 8 → question 4: 8 → 7 saw their shortlist (70%) → 5 went on to the planner (50%).");
+  expect(r.quiet.join(" ")).not.toMatch(/Help me choose/);
+});
+
+// ---- Price and "Times & tickets" on each suggested show (3 Dec 2026) ----
+// The tickets are on the show's own page, so each card links there; the price is the lowest "from"
+// price the planner has seen, with its source named.
+const FAMILY = { city: "london", seed: 9, ans: { who: "family", vibe: ["spectacle"], known: "classic", count: "many" } };
+const pricesAnswer = (page, prices) => page.route("**/api/pages?type=prices**", route => route.fulfill({ json: { city: "london", source: "London Box Office", prices } }));
+
+test("each suggested show links to its own page for times and tickets", async ({ page, request }) => {
+  await pricesAnswer(page, {});
+  await openResults(page, FAMILY);
+  const ids = new Map(guide("london").map(g => [g.title, g.id]));
+  const cards = page.locator("article.mh-show");
+  const n = await cards.count();
+  expect(n).toBe(8);
+  for (let i = 0; i < n; i++) {
+    const name = await cards.nth(i).locator(".mh-show-title").textContent();
+    const link = cards.nth(i).locator("a.mh-tix");
+    await expect(link).toHaveText("Times & tickets →");
+    await expect(link).toHaveAttribute("href", `/london/${ids.get(name)}/`);
+    await expect(link).toHaveAttribute("target", "_blank"); // the shortlist stays open behind it
+  }
+  // No price is shown when none is known.
+  await expect(page.locator(".mh-price")).toHaveCount(0);
+  // The page it points at exists (a deployed site; the local copy can't read the ticket sites).
+  if (!LOCAL) expect((await request.get(await cards.first().locator("a.mh-tix").getAttribute("href"))).status()).toBe(200);
+});
+
+test("a suggested show carries this week's lowest price, with where it was seen", async ({ page }) => {
+  const all = Object.fromEntries(guide("london").map(g => [g.id, "£25"]));
+  delete all.wicked;
+  all["the-lion-king"] = "<b>£1</b>"; // anything that is not a plain price is left out
+  await pricesAnswer(page, all);
+  await openResults(page, FAMILY);
+  const card = name => page.locator("article.mh-show").filter({ has: page.locator(".mh-show-title", { hasText: new RegExp(`^${name}$`) }) });
+  await expect(card("Paddington The Musical").locator(".mh-price b")).toHaveText("Tickets from £25");
+  await expect(card("Paddington The Musical").locator(".mh-price small")).toHaveText("lowest price seen on London Box Office this week");
+  await expect(card("Wicked")).toHaveCount(1);
+  await expect(card("Wicked").locator(".mh-price")).toHaveCount(0);
+  await expect(card("The Lion King").locator(".mh-price")).toHaveCount(0);
+  await expect(card("Wicked").locator("a.mh-tix")).toBeVisible();
+});
+
+test("with trip dates chosen, the price is the lowest one on those dates", async ({ page }) => {
+  test.skip(!LOCAL, "needs the sample schedule's known prices; the live schedule's prices change");
+  await pricesAnswer(page, { wicked: "£99" });
+  await page.goto("/");
+  await page.locator("button.mh-card:not(.mh-feature)").click();
+  const day = page.locator("button.picker-day:not(.past-date)");
+  if (await day.count() < 4) await page.locator("#pickerNext").click();
+  await day.nth(1).click();
+  await day.nth(3).click();
+  await page.locator("#continueBtn").click();
+  await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: 15_000 });
+  await page.locator("#helperBtn").click();
+  await answerAll(page);
+  await expect(title(page)).toContainText("Your shortlist for London");
+  const wicked = page.locator("article.mh-show").filter({ hasText: "Wicked" });
+  await expect(wicked.locator(".mh-price b")).toHaveText("Tickets from £30");
+  await expect(wicked.locator(".mh-price small")).toHaveText("lowest price seen on London Box Office on your dates");
+  await expect(page.locator(".mh-footer button.mh-btn.primary")).toHaveText("See them in the planner →");
+});
+
+test("opening a show's page from the shortlist is counted", async ({ page }) => {
+  await pricesAnswer(page, {});
+  await openResults(page, FAMILY);
+  await page.evaluate(() => {
+    window.__steps = []; window.mtpTrack = (ev, extra) => window.__steps.push(`${ev}:${(extra || {}).show || ""}`);
+    document.addEventListener("click", e => { if (e.target.closest("a[data-tix]")) e.preventDefault(); }, true); // count it, don't open it
+  });
+  const first = page.locator("article.mh-show").first();
+  const name = await first.locator(".mh-show-title").textContent();
+  await first.locator("a.mh-tix").click();
+  expect(await page.evaluate(() => window.__steps)).toEqual([`helper_tickets:${name}`]);
+});
+
+test("the prices address answers for both cities and refuses anything else", async ({ request }) => {
+  for (const [city, slug, source] of [["london", "london", "London Box Office"], ["broadway", "new-york", "Broadway.com"]]) {
+    const res = await request.get(`/api/pages?type=prices&city=${city}`);
+    expect(res.status()).toBe(200);
+    const j = await res.json();
+    expect(j.city).toBe(slug);
+    expect(j.source).toBe(source);
+    const ids = new Set(guide(city).map(g => g.id));
+    for (const [id, price] of Object.entries(j.prices)) {
+      expect(ids.has(id), `${id} is a show in the guide`).toBe(true);
+      expect(price).toMatch(/^[£$]\d+(\.\d{1,2})?$/);
+    }
+  }
+  expect((await request.get("/api/pages?type=prices&city=paris")).status()).toBe(400);
+});
+
+test("lowest price per show from a stored week, and the email line for opened show pages", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const r = inSite(`import { showPrices } from "./lib/site-pages.js"; import { normalizeEvent } from "./lib/events.js"; import { yesterdayLines } from "./lib/daily-report.js";
+    const prices = showPrices("london", { schedule: {
+      "2026-12-05": [["Wicked", "14:30", { from: "£45" }], ["Wicked", "19:30", { from: "£29.50" }], ["Disney's The Lion King", "14:30", { from: "£38" }], ["Hamilton", "19:30", { from: "£20", soldOut: true }]],
+      "2026-12-06": [["Wicked", "15:00", { from: "£60" }], ["Hamilton", "15:00", { from: "about £40" }], ["Hamilton", "19:30"], ["A Show Nobody Knows", "19:30", { from: "£5" }]] } });
+    const ev = normalizeEvent({ event: "helper_tickets", page: "/", city: "london", show: "Wicked" });
+    const day = "2026-12-02";
+    const lines = yesterdayLines({ date: "2026-12-03T04:00:00Z", site: { recent: { referrers: [], goShows: [], events: [{ day, event: "pageview", n: 9, visitors: 4 }],
+      searches: [{ day, event: "helper_tickets", show: "Wicked", n: 3 }, { day, event: "helper_tickets", show: "Hamilton", n: 1 }] } } });
+    console.log(JSON.stringify({ prices, ev, lines }));`);
+  expect(r.prices).toEqual({ wicked: "£29.50", "the-lion-king": "£38" });
+  expect(r.ev).toMatchObject({ event: "helper_tickets", show: "Wicked" });
+  expect(r.lines).toContain("Show pages opened from the helper's shortlist (Times & tickets): Wicked 3 · Hamilton 1.");
+});
