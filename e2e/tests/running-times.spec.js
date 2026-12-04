@@ -49,7 +49,7 @@ test.describe("running-time pages", () => {
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/running-times/</loc>`);
     }
     // London: SIX has no interval and runs 1h 20m.
-    expect(r.london.html).toMatch(/\/london\/six\/">SIX<\/a><\/td><td class="nw">1h 20m<\/td><td>No interval/);
+    expect(r.london.html).toMatch(/\/london\/six\/" translate="no">SIX<\/a><\/td><td class="nw">1h 20m<\/td><td>No interval/);
     expect(r.none).toBeNull();
   });
 
