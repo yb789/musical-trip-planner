@@ -33,6 +33,7 @@ const patches = [
   'patch-next-day.mjs',
   'patch-pwa.mjs',
   'patch-calendar-planner.mjs',
+  'patch-planner-find.mjs',
   'patch-translate-no.mjs'
 ];
 
