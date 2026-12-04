@@ -70,6 +70,16 @@ for (const seller of SELLERS) {
       const asFollower = await apiGet(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA } });
       expect(asFollower.status()).toBe(200);
       expect(await asFollower.text()).not.toMatch(/evyy\.net|sjv\.io/);
+      // 4 Dec 2026: a program that copies a browser's request headers, including the one a real click
+      // sends (Sec-Fetch-User), without ever opening a page. About 8,800 such "clicks" in 30 days went
+      // on to Ticketmaster from the Broadway show pages. Without the stamp the site's own script puts on
+      // a link when a person taps it, the header alone must not be enough.
+      const asCopycat = await apiGet(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": BROWSER_UA, "sec-fetch-user": "?1", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" } });
+      expect(asCopycat.status(), "a request with a click header but no stamp was sent on to the seller").toBe(200);
+      expect(asCopycat.headers()["location"]).toBeUndefined();
+      const copycatHtml = await asCopycat.text();
+      expect(copycatHtml).toContain(`Continue to ${seller.label}`);
+      expect(copycatHtml).not.toMatch(/evyy\.net|sjv\.io/);
       // Even pressing the button does nothing for a crawler.
       const pressed = await apiPost(request, goUrl(seller.page), { maxRedirects: 0, headers: { "user-agent": "Mozilla/5.0 (compatible; ExampleBot/1.0)" } });
       expect(pressed.status()).toBe(200);
