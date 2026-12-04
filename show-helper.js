@@ -315,11 +315,21 @@
     if (city in todayData) return;
     todayData[city] = null;
     fetch(`/api/pages?type=today&city=${city}`).then(r => (r.ok ? r.json() : null)).then(j => {
-      const list = j && Array.isArray(j.shows) ? j.shows : [];
-      const shows = list.filter(s => s && typeof s.id === 'string' && /^[a-z0-9-]+$/.test(s.id) && typeof s.title === 'string' && s.title && /^\d\d:\d\d$/.test(s.time || '')).slice(0, 4);
+      const shows = todayRows(j, 4);
       todayData[city] = { total: Math.max(Number(j && j.total) || 0, shows.length), shows };
       if (hs.screen === 'welcome' && hs.city === city) paintToday();
     }).catch(() => { todayData[city] = { total: 0, shows: [] }; });
+  }
+  const todayRows = (j, max) => (j && Array.isArray(j.shows) ? j.shows : []).filter(s => s && typeof s.id === 'string' && /^[a-z0-9-]+$/.test(s.id) && typeof s.title === 'string' && s.title && /^\d\d:\d\d$/.test(s.time || '')).slice(0, max);
+  // The "show all" button: the rest of today's shows open in place, under the first four.
+  function loadAllToday(city) {
+    const t = todayData[city];
+    if (!t || t.all || t.loading) return;
+    t.loading = true; paintToday();
+    fetch(`/api/pages?type=today&city=${city}&all=1`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const shows = todayRows(j, 80);
+      if (shows.length > t.shows.length) { t.shows = shows; t.total = shows.length; t.all = true; } else t.failed = true;
+    }).catch(() => { t.failed = true; }).then(() => { t.loading = false; if (hs.screen === 'welcome' && hs.city === city) paintToday(); });
   }
   function paintToday() {
     const box = $id('mhToday');
@@ -329,7 +339,8 @@
     const london = hs.city === 'london';
     box.innerHTML = `<h2 class="mh-today-h">Still to play today ${london ? 'in the West End' : 'on Broadway'}</h2>
       <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : ''}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
-      <p class="mh-today-more">${t.total > t.shows.length ? `${t.total} shows are still to start today. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
+      ${t.total > t.shows.length && !t.failed ? `<button type="button" class="mh-today-all" data-today-all${t.loading ? ' disabled' : ''}>${t.loading ? 'Loading today’s shows…' : `${t.total - t.shows.length} more shows play today. Press here to see them all ▾`}</button>` : ''}
+      <p class="mh-today-more">${t.all ? `All ${t.shows.length} shows still to start today are listed. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
     box.hidden = false;
   }
   function tripPrices(city) {
@@ -442,6 +453,7 @@
     if (tix) { track('helper_tickets', { show: tix.dataset.tix }); return; }
     const today = e.target.closest('a[data-today]');
     if (today) { track('home_today', { show: today.dataset.today }); return; }
+    if (e.target.closest('[data-today-all]')) { track('home_today_more'); loadAllToday(hs.city); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;

@@ -136,5 +136,9 @@ body.mh-open{overflow:hidden}
 .mh-today-from{flex:none;font-size:13px;color:var(--muted)}
 .mh-today-go{flex:none;font-size:13px;font-weight:800;color:var(--accent);white-space:nowrap}
 .mh-today-list a:hover .mh-today-go{text-decoration:underline}
+.mh-today-all{display:block;width:100%;min-height:48px;margin:8px 0 0;padding:8px 14px;border:2px solid var(--accent);border-radius:12px;background:var(--paper);color:var(--accent);font-family:inherit;font-size:15px;font-weight:800;line-height:1.3;cursor:pointer;text-align:center}
+.mh-today-all:hover:not(:disabled){background:var(--accent);color:#fff}
+.mh-today-all:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mh-today-all:disabled{opacity:.7;cursor:default}
 .mh-today-more{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .mh-today-more a{color:var(--accent);font-weight:700}

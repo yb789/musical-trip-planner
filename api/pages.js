@@ -1,6 +1,7 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, showPrices, todayShows, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
+import { goClicksByShow } from "../lib/events.js";
 import { loadSeatPlanShows } from "../lib/seatplan.js";
 
 // Indexable pages, reached through vercel.json rewrites:
@@ -35,13 +36,19 @@ export default async function handler(req, res) {
   // /api/pages?type=today&city=london|broadway: JSON for "On today" on the opening screen, the shows
   // still to start today in that city, from the stored schedule (never a live read). An empty list
   // when there is no stored copy or nothing is left today: the opening screen then shows no block.
+  // Shows starting at the same time come most-clicked first (ticket clicks of the last 30 days; if
+  // those can't be read, by name). &all=1 answers with every show left today, for the block's
+  // "show all" button, instead of the first four.
   if (type === "today") {
     const citySlug = city === "broadway" ? "new-york" : city;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("X-Robots-Tag", "noindex");
     if (!CITIES[citySlug]) { res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600"); return res.status(400).send(JSON.stringify({ error: "unknown city" })); }
     let today = { date: "", total: 0, shows: [] };
-    try { const data = await storedSchedule(citySlug, new Date()); if (data) today = todayShows(citySlug, data); }
+    let clicks = {};
+    try { clicks = clickCounts(citySlug, await goClicksByShow()); }
+    catch (err) { console.error("on today: click counts not read", err?.message || err); }
+    try { const data = await storedSchedule(citySlug, new Date()); if (data) today = todayShows(citySlug, data, Date.now(), q.all === "1" ? 80 : 4, clicks); }
     catch (err) { console.error("on today failed", citySlug, err?.message || err); }
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=600");
     return res.status(200).send(JSON.stringify({ city: citySlug, ...today }));
