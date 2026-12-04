@@ -240,6 +240,7 @@
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
         ${CITIES.map(c => `<button type="button" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}">${c === 'london' ? 'London · West End' : 'New York · Broadway'}</button>`).join('')}
       </div>
+      <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
       <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
         ${kindsFor(hs.city).map(([id, label]) => `<label class="mh-kind${id === 'musical' ? ' mh-kind-fixed' : ''}"><input type="checkbox" data-act="kind" data-kind="${id}" ${hs.kinds.includes(id) ? 'checked' : ''} ${id === 'musical' ? 'disabled' : ''}> ${label}</label>`).join('')}
@@ -256,6 +257,8 @@
     </div>`;
     // "Find a show by name" (static/show-search.js). The screen is redrawn when a city or a kind is
     // tapped, so what was typed is carried over. If that script has not loaded yet, it fills the box itself.
+    paintToday();
+    loadToday(hs.city);
     const box = $id('mhSearch');
     window.mtpShowSearch?.mount(box);
     const field = box.querySelector('input');
@@ -292,6 +295,34 @@
       weekPrices[city] = Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' && PRICE_OK.test(v)));
       if (hs.screen === 'results' && hs.city === city && Object.keys(weekPrices[city]).length) renderResults();
     }).catch(() => { weekPrices[city] = {}; });
+  }
+  // ---- "On today" on the opening screen (4 Dec 2026) ----
+  // Half of all page views land here and few visitors went on to choose dates, so the screen shows
+  // something useful straight away: the shows still to start today in the chosen city, each linking
+  // to its own page (times and ticket buttons). From /api/pages?type=today (the stored schedule);
+  // when that has nothing, the block stays hidden.
+  const todayData = {};
+  const clock12 = t => { const [hh, mm] = t.split(':').map(Number); return `${hh % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''}${hh < 12 ? 'am' : 'pm'}`; };
+  function loadToday(city) {
+    if (city in todayData) return;
+    todayData[city] = null;
+    fetch(`/api/pages?type=today&city=${city}`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const list = j && Array.isArray(j.shows) ? j.shows : [];
+      const shows = list.filter(s => s && typeof s.id === 'string' && /^[a-z0-9-]+$/.test(s.id) && typeof s.title === 'string' && s.title && /^\d\d:\d\d$/.test(s.time || '')).slice(0, 4);
+      todayData[city] = { total: Math.max(Number(j && j.total) || 0, shows.length), shows };
+      if (hs.screen === 'welcome' && hs.city === city) paintToday();
+    }).catch(() => { todayData[city] = { total: 0, shows: [] }; });
+  }
+  function paintToday() {
+    const box = $id('mhToday');
+    if (!box) return;
+    const t = todayData[hs.city];
+    if (!t || !t.shows.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const london = hs.city === 'london';
+    box.innerHTML = `<h2 class="mh-today-h">Still to play today ${london ? 'in the West End' : 'on Broadway'}</h2>
+      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : ''}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
+      <p class="mh-today-more">${t.total > t.shows.length ? `${t.total} shows are still to start today. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
+    box.hidden = false;
   }
   function tripPrices(city) {
     try {
@@ -401,6 +432,8 @@
   overlay.addEventListener('click', e => {
     const tix = e.target.closest('a[data-tix]');
     if (tix) { track('helper_tickets', { show: tix.dataset.tix }); return; }
+    const today = e.target.closest('a[data-today]');
+    if (today) { track('home_today', { show: today.dataset.today }); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
