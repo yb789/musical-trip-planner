@@ -11,34 +11,41 @@
 
   const QUESTIONS = [
     { key: 'who', q: 'Who’s coming?', opts: [
-      ['solo', 'Just me', 'A solo trip, happy to see anything'],
-      ['couple', 'The two of us', 'A date night or a couple’s trip'],
-      ['family', 'Family with kids', 'Needs to work for younger audiences'],
-      ['group', 'A group of friends', 'Something fun to share']] },
+      // 4 Dec 2026: "Just me" and "The two of us" changed nothing or guessed at taste (a couple was
+      // nudged to sad shows). Who is coming now only decides what is suitable; taste is question 2.
+      ['adults', 'Just adults', 'On your own, as a couple or with friends: nothing is off the table'],
+      ['teens', 'With teenagers', 'Ages 12 and up: no adults-only shows'],
+      ['family', 'With children', 'Needs to work for under-12s'],
+      ['group', 'A group celebration', 'A birthday or a big night out: something fun to share']] },
     // multi: up to two answers (3 Dec 2026). One mood alone left most shows level on points.
     { key: 'vibe', q: 'What kind of night out?', multi: 2, opts: [
       ['spectacle', 'Big spectacle', 'Huge sets, effects and wow moments'],
-      ['feelgood', 'Feel-good and singalong', 'Songs you know, leave smiling'],
+      ['feelgood', 'Feel-good songs you know', 'Sing along, leave smiling'],
       ['emotional', 'A moving story', 'A score and story that stay with you'],
-      ['edgy', 'Funny and irreverent', 'Sharp, cheeky, a bit edgy']] },
-    { key: 'known', q: 'A classic, or something newer?', opts: [
-      ['classic', 'A show I’ve heard of', 'Famous titles and long-running hits'],
-      ['new', 'Something newer', 'Recent and lesser-known shows'],
-      ['either', 'Surprise me', 'Either is fine']] },
+      // 4 Dec 2026: "Funny and irreverent" (tag edgy) held both comedies and dark shows such as
+      // Cabaret and The Lost Boys. Two moods now: comedy and dark.
+      ['comedy', 'Laugh-out-loud comedy', 'Silly, sharp or cheeky'],
+      ['dark', 'Dark and gripping', 'Thrillers, villains and stories with bite']] },
+    // The guide's `familiar` flag says how famous a show is, not how new: the choices say so now.
+    { key: 'known', q: 'Famous titles, or hidden gems?', opts: [
+      ['classic', 'Famous titles', 'The big names most people have heard of'],
+      ['new', 'Hidden gems', 'Lesser-known shows, many of them newer'],
+      ['either', 'Surprise me', 'A mix of both']] },
     { key: 'count', q: 'How many shows are you planning to see?', opts: [
       ['few', '1–2 shows', 'We’ll suggest 3 to choose from'],
       ['some', '3–4 shows', 'We’ll suggest 5 to choose from'],
       ['many', '5 or more', 'We’ll suggest 8 to choose from']] }
   ];
   const RESULT_COUNT = { few: 3, some: 5, many: 8 };
-  const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', edgy: 'funny and irreverent' };
-  const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', edgy: 'Funny & irreverent' };
+  const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', comedy: 'a comedy', dark: 'dark and gripping' };
+  const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', comedy: 'Comedy', dark: 'Dark' };
   const AUD_PILL = { family: 'Family-friendly', teens: 'Teens and up', adults: 'Adults' };
-  const WHO_LBL = { solo: 'just you', couple: 'the two of you', family: 'family with kids', group: 'a group of friends' };
-  const KNOWN_LBL = { classic: 'well-known shows', new: 'newer shows', either: 'any show' };
+  const WHO_LBL = { adults: 'just adults', teens: 'with teenagers', family: 'with children', group: 'a group celebration' };
+  const KNOWN_LBL = { classic: 'famous titles', new: 'hidden gems', either: 'famous or not' };
   const VIBES = Object.keys(VIBE_WHY);
   // The moods chosen in the quiz, as a list (older visits saved a single one).
-  const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).filter(v => VIBES.includes(v)).slice(0, 2);
+  // An answer saved before 4 Dec 2026 may say 'edgy' (now 'comedy').
+  const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).map(v => v === 'edgy' ? 'comedy' : v).filter((v, i, l) => VIBES.includes(v) && l.indexOf(v) === i).slice(0, 2);
   // Steps are counted without anything personal (static/events.js); see lib/events.js for the names.
   const track = (ev, extra) => { try { window.mtpTrack && window.mtpTrack(ev, { city: hs.city, ...(extra || {}) }); } catch {} };
 
@@ -60,6 +67,8 @@
     if (x.ans && typeof x.ans === 'object') hs.ans = x.ans;
     const v = vibesOf(hs.ans);
     if (v.length) hs.ans.vibe = v; else delete hs.ans.vibe;
+    // 'Just me' and 'The two of us' (before 4 Dec 2026) are both 'Just adults' now.
+    if (hs.ans.who === 'solo' || hs.ans.who === 'couple') hs.ans.who = 'adults';
     if (Number.isInteger(x.seed) && x.seed > 0) hs.seed = x.seed;
     for (const c of CITIES) if (Array.isArray(x.short?.[c])) hs.short[c] = x.short[c].filter(v => typeof v === 'string');
     if (Array.isArray(x.kinds)) hs.kinds = ['musical', ...x.kinds.filter(k => k !== 'musical' && KINDS.some(([id]) => id === k))];
@@ -194,10 +203,13 @@
         else if (g.audience === 'family') { score += 3; fit.push('good for families'); }
         else { score -= 1; miss.push('better for teens and up'); }
       }
-      if (a.who === 'couple' && gv.includes('emotional')) { score += 1; fit.push('a good date night'); }
-      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'edgy')) { score += 1; fit.push('fun with friends'); }
-      if (a.known === 'classic') { if (g.familiar) { score += 2; fit.push('a show most people have heard of'); } else miss.push('less well known'); }
-      if (a.known === 'new') { if (!g.familiar) { score += 2; fit.push('a newer or lesser-known pick'); } else miss.push('well known rather than new'); }
+      if (a.who === 'teens') {
+        if (g.audience === 'adults') { score -= 6; miss.push('for adults: check the age guidance'); }
+        else if (g.audience === 'teens') { score += 1; fit.push('pitched at teens and up'); }
+      }
+      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'comedy')) { score += 1; fit.push('fun to share'); }
+      if (a.known === 'classic') { if (g.familiar) { score += 2; fit.push('a famous title'); } else miss.push('less well known'); }
+      if (a.known === 'new') { if (!g.familiar) { score += 2; fit.push('a hidden gem'); } else miss.push('a famous title, not a hidden gem'); }
       return { g, score, fit, miss, why: fit, soon: endsSoon(g), order: mix(hs.seed, g.id) };
     });
     scored.sort((x, y) => y.score - x.score || (x.soon || '9').localeCompare(y.soon || '9') || x.order - y.order || x.g.title.localeCompare(y.g.title));
