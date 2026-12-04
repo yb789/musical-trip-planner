@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, showPrices, todayShows, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { loadSeatPlanShows } from "../lib/seatplan.js";
@@ -18,6 +18,34 @@ export default async function handler(req, res) {
   if (type === "go") return handleGo(req, res);
   const city = String(q.city || "");
   const slug = String(q.slug || "").toLowerCase().replace(/\/+$/, "");
+  // /api/pages?type=prices&city=london|broadway: JSON for the "Help me choose" shortlist, the lowest
+  // "from" price per show in this week's stored schedule (the same copy the show pages read; never a
+  // live read). An empty list when there is no stored copy: the shortlist then shows no prices.
+  if (type === "prices") {
+    const citySlug = city === "broadway" ? "new-york" : city;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("X-Robots-Tag", "noindex");
+    if (!CITIES[citySlug]) { res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600"); return res.status(400).send(JSON.stringify({ error: "unknown city" })); }
+    let prices = {};
+    try { const data = await storedSchedule(citySlug, new Date()); if (data) prices = showPrices(citySlug, data); }
+    catch (err) { console.error("helper prices failed", citySlug, err?.message || err); }
+    res.setHeader("Cache-Control", Object.keys(prices).length ? "public, max-age=600, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600");
+    return res.status(200).send(JSON.stringify({ city: citySlug, source: PRICE_SOURCE[citySlug] || "", prices }));
+  }
+  // /api/pages?type=today&city=london|broadway: JSON for "On today" on the opening screen, the shows
+  // still to start today in that city, from the stored schedule (never a live read). An empty list
+  // when there is no stored copy or nothing is left today: the opening screen then shows no block.
+  if (type === "today") {
+    const citySlug = city === "broadway" ? "new-york" : city;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("X-Robots-Tag", "noindex");
+    if (!CITIES[citySlug]) { res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600"); return res.status(400).send(JSON.stringify({ error: "unknown city" })); }
+    let today = { date: "", total: 0, shows: [] };
+    try { const data = await storedSchedule(citySlug, new Date()); if (data) today = todayShows(citySlug, data); }
+    catch (err) { console.error("on today failed", citySlug, err?.message || err); }
+    res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=600");
+    return res.status(200).send(JSON.stringify({ city: citySlug, ...today }));
+  }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   try {
     let html = null;
