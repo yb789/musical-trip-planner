@@ -52,6 +52,10 @@
   // with either its own kind's box or this one.
   const KINDS = [['musical', 'Musicals'], ['offbroadway', 'Off-Broadway', 'broadway'], ['play', 'Plays'], ['spectacular', 'Spectaculars & concerts'], ['family', 'Family shows'], ['radiocity', 'Radio City Music Hall', 'broadway']];
   const kindsFor = city => KINDS.filter(k => !k[2] || k[2] === city);
+  // Show types the quiz answers point to (Yuval, 4 Dec 2026: he chose "Big spectacle" and found
+  // Spectaculars unticked in the planner). Going on to the planner ticks them; Musicals stay on,
+  // and a box the visitor ticked themselves is never unticked here.
+  const kindsFromAnswers = a => [...(vibesOf(a).includes('spectacle') ? ['spectacular'] : []), ...(a.who === 'family' ? ['family'] : [])];
   const hs = { city: 'london', step: 0, ans: {}, short: { london: [], broadway: [] }, hearts: new Set(), screen: '', kinds: ['musical'], seed: 0 };
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -320,6 +324,7 @@
     const planning = (() => { try { return !!(state.start && state.end); } catch { return false; } })();
     const hearted = items.filter(x => hs.hearts.has(x.g.id)).length;
     const planN = hearted || items.length;
+    const autoKinds = kindsFromAnswers(hs.ans).filter(k => !hs.kinds.includes(k)).map(k => KINDS.find(([id]) => id === k)[1]);
     const scope = live ? `Only shows playing between ${h(fmtDate(state.start))} and ${h(fmtDate(state.end))} are included.` : 'Pick your dates next and the planner will show which days each one is playing.';
     body.innerHTML = `<div class="mh-wrap">
       <div class="mh-row"><div><h2 id="mhTitle" class="mh-h2" tabindex="-1">Your shortlist for ${cityName(hs.city)}</h2><p class="mh-sub">Based on: ${h(basis)}. Tap <b>Keep</b> on the ones you like, or carry on with all of them.</p></div><button type="button" class="mh-btn" data-act="retake">Change answers</button></div>
@@ -335,7 +340,7 @@
           <div class="mh-tix-row">${trip[g.id] || week[g.id] ? `<div class="mh-price"><b>Tickets from ${h(trip[g.id] ? trip[g.id].from : week[g.id])}</b><small>lowest price seen on ${PRICE_SRC[hs.city]} ${trip[g.id] ? 'on your dates' : 'this week'}</small></div>` : ''}<a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
           <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(g.listen || g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></article>`;
       }).join('')}</div>` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
-      <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
+      <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${autoKinds.length ? `<span id="mhAutoKinds">From your answers, ${h(autoKinds.join(' and '))} will also be ticked in your planner; you can untick ${autoKinds.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
       <div class="mh-footer"><div><b>${hearted ? `Keeping ${hearted} of ${items.length}` : 'None picked yet'}</b> <span class="small">${hearted ? '· only these are marked ♥ in the planner' : `· all ${items.length} will be marked ♥ in the planner`}</span></div><button type="button" class="mh-btn primary" data-act="plan"${items.length ? '' : ' disabled'}>${planning ? `See ${planN === 1 ? 'it' : 'them'} in the planner →` : 'Choose my dates →'}</button></div>
     </div>`;
   }
@@ -466,7 +471,9 @@
       const { items } = rank(hs.city);
       const hearted = items.filter(x => hs.hearts.has(x.g.id)).map(x => x.g.id);
       hs.short[hs.city] = hearted.length ? hearted : items.map(x => x.g.id);
+      hs.kinds = [...new Set([...hs.kinds, ...kindsFromAnswers(hs.ans)])];
       persist();
+      document.dispatchEvent(new CustomEvent('mh-kinds-change'));
       track('helper_plan');
       goPlanner(hs.city);
     }
