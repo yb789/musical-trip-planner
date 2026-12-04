@@ -117,12 +117,27 @@ test("Help me choose: suggested shows are marked", async ({ page }) => {
   for (const question of ["Who’s coming?", "What kind of night out?", "A classic, or something newer?", "How many shows are you planning to see?"]) {
     await expect(page.locator("#mhTitle")).toHaveText(question);
     await page.locator("button.mh-option").first().click();
+    // Since 3 Dec 2026 the mood question takes one or two answers and moves on with Next.
+    if (question === "What kind of night out?") await page.getByRole("button", { name: "Next →" }).click();
   }
   await expect(page.locator("#mhTitle")).toContainText("Your shortlist for London");
   await expect(page.locator(".mh-show-title").first()).toBeVisible();
   expect(await kept(page.locator(".mh-show-title").first()), "suggested show title").toBe(true);
   expect(await kept(page.locator(".mh-show-venue").first()), "suggested show theatre").toBe(true);
   expect(await translated(page.locator(".mh-blurb").first()), "suggested show description").toBe(true);
+});
+
+// "On today" on the opening screen (added 4 Dec 2026): the show's name stays as written, the
+// words around it translate.
+test("On today: show names are marked, the labels translate", async ({ page }) => {
+  await page.route("**/api/pages?type=today**", route => route.fulfill({ json: { city: "london", date: "2026-12-05", total: 1,
+    shows: [{ id: "wicked", title: "Wicked", time: "14:30", from: "£25" }] } }));
+  await page.goto("/");
+  const row = page.locator("#mhToday .mh-today-list a").first();
+  await expect(row).toBeVisible();
+  expect(await kept(row.locator(".mh-today-title")), "show name in On today").toBe(true);
+  expect(await translated(row.locator(".mh-today-go")), "Times & tickets label").toBe(true);
+  expect(await translated(page.locator("#mhToday h2")), "On today heading").toBe(true);
 });
 
 // Pages added after the first version of this change (15 Nov 2026): the Christmas & New Year day

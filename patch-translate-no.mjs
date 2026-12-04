@@ -119,6 +119,8 @@ rep('checklist seller names',
 // ---- "Help me choose" ----
 rep('helper title', '<div class="mh-show-title">', `<div class="mh-show-title"${NO}>`);
 rep('helper venue', '<div class="mh-show-venue">', `<div class="mh-show-venue"${NO}>`);
+// "On today" on the opening screen (4 Dec 2026): the show's name.
+rep('on today title', '<span class="mh-today-title">', `<span class="mh-today-title"${NO}>`);
 rep('helper shortlist chips',
   `<span class="mh-chip\${live && !live.has(g.id) ? ' off' : ''}">`,
   `<span class="mh-chip\${live && !live.has(g.id) ? ' off' : ''}"${NO}>`);
