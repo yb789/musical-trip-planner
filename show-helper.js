@@ -40,7 +40,7 @@
   // The moods chosen in the quiz, as a list (older visits saved a single one).
   const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).filter(v => VIBES.includes(v)).slice(0, 2);
   // Steps are counted without anything personal (static/events.js); see lib/events.js for the names.
-  const track = ev => { try { window.mtpTrack && window.mtpTrack(ev, { city: hs.city }); } catch {} };
+  const track = (ev, extra) => { try { window.mtpTrack && window.mtpTrack(ev, { city: hs.city, ...(extra || {}) }); } catch {} };
 
   // ---------- state ----------
   // Show kinds the visitor wants in the planner. Musicals are always on; plays, spectaculars and
@@ -276,7 +276,45 @@
     </div>`;
   }
 
+  // ---------- prices and the way to the tickets, on each suggested show (3 Dec 2026) ----------
+  // Tickets are sold on the show's own page (times, Ticketmaster and SeatPlan buttons), so each card
+  // links there. The price is the lowest "from" price the planner has seen: on the trip's dates when
+  // they are loaded, otherwise this week's (/api/pages?type=prices). Its source is named, as on the
+  // show pages: it is usually neither seller's own price. No price is shown when none is known.
+  const PRICE_SRC = { london: 'London Box Office', broadway: 'Broadway.com' };
+  const PRICE_OK = /^[£$]\d+(\.\d{1,2})?$/;
+  const weekPrices = {};
+  function loadPrices(city) {
+    if (city in weekPrices) return;
+    weekPrices[city] = null;
+    fetch(`/api/pages?type=prices&city=${city}`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const p = j && j.prices && typeof j.prices === 'object' ? j.prices : {};
+      weekPrices[city] = Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' && PRICE_OK.test(v)));
+      if (hs.screen === 'results' && hs.city === city && Object.keys(weekPrices[city]).length) renderResults();
+    }).catch(() => { weekPrices[city] = {}; });
+  }
+  function tripPrices(city) {
+    try {
+      if (!state.start || !state.end) return null;
+      const low = {};
+      for (const [date, list] of Object.entries(state.data?.[city]?.schedule || {})) {
+        if (date < state.start || date > state.end) continue;
+        for (const e of list || []) {
+          const m = e && e[2];
+          if (!m || !m.from || m.soldOut || !PRICE_OK.test(m.from)) continue;
+          const g = entryForName(city, e[0]);
+          if (!g) continue;
+          const n = Number(m.from.slice(1));
+          if (!low[g.id] || n < low[g.id].n) low[g.id] = { n, from: m.from };
+        }
+      }
+      return low;
+    } catch { return null; }
+  }
+  const showPage = (city, g) => `/${city === 'broadway' ? 'new-york' : 'london'}/${encodeURIComponent(g.id)}/`;
+
   function renderResults() {
+    const trip = tripPrices(hs.city) || {}, week = weekPrices[hs.city] || {};
     const { items, live } = rank(hs.city);
     const basis = [WHO_LBL[hs.ans.who], vibesOf(hs.ans).map(v => VIBE_WHY[v]).join(' + '), KNOWN_LBL[hs.ans.known]].filter(Boolean).join(' · ');
     const planning = (() => { try { return !!(state.start && state.end); } catch { return false; } })();
@@ -294,6 +332,7 @@
           <div class="mh-pills">${pills.map(p => `<span class="pill">${h(p)}</span>`).join('')}</div>
           <p class="mh-blurb">${h(g.blurb)}</p>
           <div class="mh-why"><b>Why it fits:</b> ${h(whyLine(x, hs.city))}.</div>${meta}
+          <div class="mh-tix-row">${trip[g.id] || week[g.id] ? `<div class="mh-price"><b>Tickets from ${h(trip[g.id] ? trip[g.id].from : week[g.id])}</b><small>lowest price seen on ${PRICE_SRC[hs.city]} ${trip[g.id] ? 'on your dates' : 'this week'}</small></div>` : ''}<a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
           <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(g.listen || g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></article>`;
       }).join('')}</div>` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
       <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
@@ -305,6 +344,7 @@
     hs.screen = screen;
     overlay.classList.remove('hidden');
     document.body.classList.add('mh-open');
+    if (screen !== 'welcome') loadPrices(hs.city);
     if (screen === 'welcome') renderWelcome();
     else if (screen === 'quiz') renderQuiz();
     else renderResults();
@@ -359,6 +399,8 @@
     else { hs.hearts = new Set(hs.short[hs.city]); track('helper_results'); location.hash = '#/helper/results'; }
   }
   overlay.addEventListener('click', e => {
+    const tix = e.target.closest('a[data-tix]');
+    if (tix) { track('helper_tickets', { show: tix.dataset.tix }); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
