@@ -248,17 +248,17 @@
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
         ${CITIES.map(c => `<button type="button" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}">${c === 'london' ? 'London · West End' : 'New York · Broadway'}</button>`).join('')}
       </div>
+      <h2 class="mh-q">What would you like to do?</h2>
+      <div class="mh-paths">
+        <button type="button" class="mh-card" data-act="know"><span class="mh-icon">${ICON_CAL}</span><span class="mh-card-title">I know what I want to see</span><span class="mh-card-text">Pick your dates and choose a matinee and an evening show for each day.</span><span class="mh-card-cta">Go to the planner →</span></button>
+        <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 1 minute</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 4 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
+      </div>
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
       <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
         ${kindsFor(hs.city).map(([id, label]) => `<label class="mh-kind${id === 'musical' ? ' mh-kind-fixed' : ''}"><input type="checkbox" data-act="kind" data-kind="${id}" ${hs.kinds.includes(id) ? 'checked' : ''} ${id === 'musical' ? 'disabled' : ''}> ${label}</label>`).join('')}
       </div>
       <p class="small mh-kinds-note">Musicals are always included. Tick the others to see them in the planner too — ${hs.city === 'broadway' ? 'Off-Broadway musicals such as Little Shop of Horrors, ' : ''}Harry Potter and the Cursed Child, Stranger Things, ABBA Voyage, ${hs.city === 'broadway' ? 'the Rockettes and every concert and show at Radio City Music Hall' : 'concerts at London theatres and halls'}, and more.</p>
-      <h2 class="mh-q">What would you like to do?</h2>
-      <div class="mh-paths">
-        <button type="button" class="mh-card" data-act="know"><span class="mh-icon">${ICON_CAL}</span><span class="mh-card-title">I know what I want to see</span><span class="mh-card-text">Pick your dates and choose a matinee and an evening show for each day.</span><span class="mh-card-cta">Go to the planner →</span></button>
-        <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 1 minute</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 4 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
-      </div>
       <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> <a href="/guides/">Theatre trip guides</a></nav>
       ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       ${saved ? `<div class="mh-note"><div><b>Welcome back.</b> This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>` : ''}
@@ -338,7 +338,7 @@
     if (!t || !t.shows.length) { box.hidden = true; box.innerHTML = ''; return; }
     const london = hs.city === 'london';
     box.innerHTML = `<h2 class="mh-today-h">Still to play today ${london ? 'in the West End' : 'on Broadway'}</h2>
-      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : ''}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
+      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : '<span class="mh-today-from mh-today-noprice">See prices</span>'}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
       ${t.total > t.shows.length && !t.failed ? `<button type="button" class="mh-today-all" data-today-all${t.loading ? ' disabled' : ''}>${t.loading ? 'Loading today’s shows…' : `${t.total - t.shows.length} more shows play today. Press here to see them all ▾`}</button>` : ''}
       <p class="mh-today-more">${t.all ? `All ${t.shows.length} shows still to start today are listed. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
     box.hidden = false;

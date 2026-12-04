@@ -38,7 +38,7 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   await expect(rows.nth(0)).toHaveAttribute("target", "_blank");
   await expect(rows.nth(0).locator(".mh-today-time")).toHaveText("2:30pm");
   await expect(rows.nth(0).locator(".mh-today-from")).toHaveText("from £25");
-  await expect(rows.nth(1).locator(".mh-today-from")).toHaveCount(0); // no price known: none shown
+  await expect(rows.nth(1).locator(".mh-today-from")).toHaveText("See prices"); // no price known: words, never a guessed number
   await expect(rows.nth(2).locator(".mh-today-time")).toHaveText("7pm");
   await expect(rows.nth(0)).toContainText("Times & tickets");
   // More shows play today than the three listed: a button says so, in words.
@@ -55,8 +55,14 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   await expect(box.locator(".mh-today-from")).toHaveText("from $59");
   await expect(box.locator(".mh-today-all")).toHaveCount(0); // nothing more to show: no button
   await expect(box.locator(".mh-today-more a")).toHaveAttribute("href", "/new-york/");
-  // The rest of the screen is still there, below it.
-  await expect(page.getByRole("button", { name: /I know what I want to see/ })).toBeVisible();
+  // The two ways in ("I know what I want to see", "Help me choose") come before today's shows (4 Dec 2026).
+  const know = await page.getByRole("button", { name: /I know what I want to see/ }).boundingBox();
+  const help = await page.locator('.mh-card[data-act="help"]').boundingBox();
+  const today = await box.boundingBox();
+  expect(know.y + know.height).toBeLessThanOrEqual(today.y);
+  expect(help.y + help.height).toBeLessThanOrEqual(today.y);
+  // The show types are still on the screen, after the list.
+  await expect(page.locator("#mhKindsQ")).toBeVisible();
 });
 
 test("'Press here to see them all' opens the rest of today's shows in place, and is counted", async ({ page }) => {
@@ -108,7 +114,7 @@ test("with nothing left today the block is not shown, and odd answers are ignore
   const rows = other.locator("#mhToday .mh-today-list a");
   await expect(rows).toHaveCount(1);
   await expect(rows.locator(".mh-today-title")).toHaveText("<b>Wicked</b>"); // shown as text, not as markup
-  await expect(rows.locator(".mh-today-from")).toHaveCount(0);
+  await expect(rows.locator(".mh-today-from")).toHaveText("See prices"); // "about £9" is not a price we show
   await other.close();
 });
 
