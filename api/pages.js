@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -84,6 +84,21 @@ export default async function handler(req, res) {
     }
     // /london/running-times/ and /new-york/running-times/: every show's running time, from the show guide.
     else if (type === "show" && CITIES[city] && slug === RUNNING_TIMES_SLUG) html = renderRunningTimes(city);
+    else if (type === "show" && CITIES[city] && slug === CHRISTMAS_WEEK_SLUG) {
+      // The whole Christmas-to-New-Year fortnight: the stored schedules of its two weeks, each only
+      // while it is within 8 weeks (as the day pages).
+      const now = new Date();
+      const range = christmasWeekRange(now);
+      const weeks = await Promise.all(range.mondays.map(async m => {
+        if ((Date.parse(m + "T12:00:00Z") - now.getTime()) / 86400000 > 56) return null;
+        try { return await cachedSchedule(city, new Date(m + "T12:00:00Z")); }
+        catch (err) { console.error("christmas week schedule failed", city, m, err?.message || err); return null; }
+      }));
+      let spShows = [];
+      try { spShows = await Promise.race([loadSeatPlanShows(CITIES[city].data), new Promise(r => setTimeout(() => r([]), 4000))]); } catch { spShows = []; }
+      html = renderChristmasWeek(city, weeks, { now, spShows });
+      cache = weeks.some(Boolean) ? "public, max-age=300, s-maxage=43200, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
+    }
     else if (type === "show" && CITIES[city] && HOLIDAY_DAYS[slug]) {
       // Christmas & New Year day pages: the planner schedule for the week the day falls in (the same
       // stored copy as the holiday-week matinee page), only while the day is within 8 weeks.
