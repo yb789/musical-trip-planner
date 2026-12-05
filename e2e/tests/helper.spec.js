@@ -13,7 +13,7 @@ const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=
 const CODE_ONLY = "checks the site's code; runs with the local copy, where the site's packages are installed";
 const guide = city => JSON.parse(fs.readFileSync(path.join(ROOT, "data", `shows-${city}.json`), "utf8")).shows;
 
-const QUESTIONS = ["Who’s coming?", "What kind of night out?", "A classic, or something newer?", "How many shows are you planning to see?"];
+const QUESTIONS = ["Who’s coming?", "What kind of night out?", "Famous titles, or hidden gems?", "How many shows are you planning to see?"];
 const MOODS = "What kind of night out?";
 const title = page => page.locator("#mhTitle");
 const option = page => page.locator("button.mh-option");
@@ -76,14 +76,14 @@ test("the mood question takes one or two answers", async ({ page }) => {
   await page.getByRole("button", { name: /^Big spectacle/ }).click();
   await expect(title(page)).toHaveText(MOODS); // stays on the question
   await expect(next).toBeEnabled();
-  await page.getByRole("button", { name: /^Feel-good and singalong/ }).click();
-  expect(await pressed()).toEqual(["Big spectacle", "Feel-good and singalong"]);
+  await page.getByRole("button", { name: /^Feel-good songs you know/ }).click();
+  expect(await pressed()).toEqual(["Big spectacle", "Feel-good songs you know"]);
   // A third choice replaces the earliest one; tapping a chosen one again switches it off.
   await page.getByRole("button", { name: /^A moving story/ }).click();
-  expect(await pressed()).toEqual(["Feel-good and singalong", "A moving story"]);
+  expect(await pressed()).toEqual(["Feel-good songs you know", "A moving story"]);
   await page.getByRole("button", { name: /^A moving story/ }).click();
-  expect(await pressed()).toEqual(["Feel-good and singalong"]);
-  await page.getByRole("button", { name: /^Funny and irreverent/ }).click();
+  expect(await pressed()).toEqual(["Feel-good songs you know"]);
+  await page.getByRole("button", { name: /^Laugh-out-loud comedy/ }).click();
   await next.click();
   await expect(title(page)).toHaveText(QUESTIONS[2]);
   await option(page).last().click();
@@ -91,28 +91,30 @@ test("the mood question takes one or two answers", async ({ page }) => {
   // The last question says how long the list will be.
   await expect(option(page).first()).toContainText("We’ll suggest 3 to choose from");
   await option(page).first().click();
-  await expect(page.locator(".mh-sub").first()).toContainText("feel-good + funny and irreverent");
+  await expect(page.locator(".mh-sub").first()).toContainText("feel-good + a comedy");
   expect((await titles(page)).length).toBe(3);
 });
 
-test("a saved answer from before the change (one mood, not a list) still opens the shortlist", async ({ page }) => {
+// 4 Dec 2026: the old mood "Funny and irreverent" (edgy) became two, comedy and dark, and "Just me" /
+// "The two of us" became "Just adults". A browser that saved the old answers must still open its list.
+test("a saved answer from before the changes (one mood, old names) still opens the shortlist", async ({ page }) => {
   await openResults(page, { city: "london", ans: { who: "solo", vibe: "edgy", known: "either", count: "some" } });
   expect((await titles(page)).length).toBe(5);
-  await expect(page.locator(".mh-sub").first()).toContainText("funny and irreverent");
+  await expect(page.locator(".mh-sub").first()).toContainText("just adults · a comedy");
 });
 
 test("shows level on points are not ordered by alphabet: another browser gets another order", async ({ browser, baseURL }) => {
-  const edgy = new Set(guide("london").filter(g => (g.vibes || []).includes("edgy")).map(g => g.title));
+  const comedy = new Set(guide("london").filter(g => (g.vibes || []).includes("comedy")).map(g => g.title));
   const lists = new Set();
   for (const seed of [11, 222, 3333, 44444, 555555, 6666666]) {
     const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
     const page = await context.newPage();
     await page.addInitScript(() => { try { localStorage.setItem("mtpNoTrack", "1"); } catch {} });
-    await openResults(page, { city: "london", ans: { who: "solo", vibe: ["edgy"], known: "either", count: "few" }, seed });
+    await openResults(page, { city: "london", ans: { who: "adults", vibe: ["comedy"], known: "either", count: "few" }, seed });
     const list = await titles(page);
     expect(list.length).toBe(3);
-    // The points still decide who is on the list: every show is a funny and irreverent one.
-    for (const t of list) expect(edgy.has(t), `${t} is tagged funny and irreverent`).toBe(true);
+    // The points still decide who is on the list: every show is a comedy.
+    for (const t of list) expect(comedy.has(t), `${t} is tagged comedy`).toBe(true);
     // The same browser gets the same list again.
     await page.reload();
     await expect(title(page)).toContainText("Your shortlist for");
@@ -138,9 +140,9 @@ test("Off-Broadway musicals are suggested only when their box is ticked", async 
   expect(off.size).toBeGreaterThan(0);
   const seen = async kinds => {
     const all = new Set();
-    for (const vibe of ["spectacle", "feelgood", "emotional", "edgy"]) {
+    for (const vibe of ["spectacle", "feelgood", "emotional", "comedy", "dark"]) {
       await page.evaluate(s => localStorage.setItem("musicalPlannerHelper", JSON.stringify(s)),
-        { city: "broadway", kinds, seed: 5, ans: { who: "solo", vibe: [vibe], known: "new", count: "many" } });
+        { city: "broadway", kinds, seed: 5, ans: { who: "adults", vibe: [vibe], known: "new", count: "many" } });
       await page.goto("/about/");
       await page.goto("/#/helper/results");
       await expect(title(page)).toContainText("Your shortlist for New York");
@@ -182,6 +184,47 @@ test("the counter accepts the helper's steps and the daily email shows them", ()
   expect(r.ok).toEqual(r.names);
   expect(r.lines).toContain("Help me choose: 10 started → question 2: 9 → question 3: 8 → question 4: 8 → 7 saw their shortlist (70%) → 5 went on to the planner (50%).");
   expect(r.quiet.join(" ")).not.toMatch(/Help me choose/);
+});
+
+// ---- The choices themselves (4 Dec 2026) ----
+test("the questions offer the reworked choices", async ({ page }) => {
+  await page.goto("/#/helper");
+  await expect(title(page)).toHaveText(QUESTIONS[0]);
+  expect(await option(page).locator("b").allTextContents()).toEqual(["Just adults", "With teenagers", "With children", "A group celebration"]);
+  await option(page).first().click();
+  await expect(title(page)).toHaveText(MOODS);
+  expect(await option(page).locator("b").allTextContents()).toEqual(["Big spectacle", "Feel-good songs you know", "A moving story", "Laugh-out-loud comedy", "Dark and gripping"]);
+  await option(page).first().click();
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(title(page)).toHaveText(QUESTIONS[2]);
+  expect(await option(page).locator("b").allTextContents()).toEqual(["Famous titles", "Hidden gems", "Surprise me"]);
+});
+
+test("no show in the guide still carries the old 'edgy' tag, and every tag is one the helper asks about", () => {
+  const known = new Set(["spectacle", "feelgood", "emotional", "comedy", "dark"]);
+  for (const city of ["london", "broadway"]) for (const g of guide(city)) {
+    expect((g.vibes || []).length, `${city}/${g.id} has a mood tag`).toBeGreaterThan(0);
+    for (const v of g.vibes || []) expect(known.has(v), `${city}/${g.id}: ${v}`).toBe(true);
+  }
+});
+
+test("'Dark and gripping' suggests dark shows, not comedies that only used to share its tag", async ({ page }) => {
+  const dark = new Set(guide("broadway").filter(g => (g.vibes || []).includes("dark")).map(g => g.title));
+  await openResults(page, { city: "broadway", seed: 4, ans: { who: "adults", vibe: ["dark"], known: "either", count: "few" } });
+  const list = await titles(page);
+  expect(list.length).toBe(3);
+  for (const t of list) expect(dark.has(t), `${t} is tagged dark`).toBe(true);
+  expect(list).not.toContain("The Book of Mormon");
+});
+
+test("'With teenagers' keeps adults-only shows off the list", async ({ page }) => {
+  const adults = new Set(guide("london").filter(g => g.audience === "adults").map(g => g.title));
+  expect(adults.size).toBeGreaterThan(0);
+  // Comedy is where the adults-only shows are (The Book of Mormon, Avenue Q).
+  await openResults(page, { city: "london", seed: 4, ans: { who: "teens", vibe: ["comedy"], known: "either", count: "some" } });
+  const list = await titles(page);
+  expect(list.length).toBe(5);
+  for (const t of list) expect(adults.has(t), `${t} is for adults`).toBe(false);
 });
 
 // ---- Price and "Times & tickets" on each suggested show (3 Dec 2026) ----

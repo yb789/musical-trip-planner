@@ -114,7 +114,7 @@ test("Help me choose: suggested shows are marked", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "London · West End", exact: true }).click();
   await page.locator("button.mh-card.mh-feature").click();
-  for (const question of ["Who’s coming?", "What kind of night out?", "A classic, or something newer?", "How many shows are you planning to see?"]) {
+  for (const question of ["Who’s coming?", "What kind of night out?", "Famous titles, or hidden gems?", "How many shows are you planning to see?"]) {
     await expect(page.locator("#mhTitle")).toHaveText(question);
     await page.locator("button.mh-option").first().click();
     // Since 3 Dec 2026 the mood question takes one or two answers and moves on with Next.
