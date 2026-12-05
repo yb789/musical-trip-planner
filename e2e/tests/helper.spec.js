@@ -160,12 +160,12 @@ test("Off-Broadway musicals are suggested only when their box is ticked", async 
 
 // 4 Dec 2026 (Yuval): he chose "Big spectacle" in the helper and found Spectaculars unticked in the
 // planner. The answers now tick the matching show types on the way to the planner: "Big spectacle"
-// ticks Spectaculars & concerts, "Family with kids" ticks Family shows. Musicals are always ticked,
+// ticks Spectaculars & concerts, "With children" ticks Family shows. Musicals are always ticked,
 // and nothing the visitor ticked is unticked.
 const kindBox = (page, id) => page.locator(`#kindPick input[data-kind-pick="${id}"]`);
 for (const [name, ans, on, off, words] of [
-  ["Big spectacle ticks Spectaculars & concerts", { who: "couple", vibe: ["spectacle"] }, ["spectacular"], ["family", "play"], "Spectaculars & concerts will also be ticked"],
-  ["Family with kids ticks Family shows", { who: "family", vibe: ["feelgood"] }, ["family"], ["spectacular", "play"], "Family shows will also be ticked"],
+  ["Big spectacle ticks Spectaculars & concerts", { who: "adults", vibe: ["spectacle"] }, ["spectacular"], ["family", "play"], "Spectaculars & concerts will also be ticked"],
+  ["With children ticks Family shows", { who: "family", vibe: ["feelgood"] }, ["family"], ["spectacular", "play"], "Family shows will also be ticked"],
   ["both answers tick both types", { who: "family", vibe: ["spectacle", "feelgood"] }, ["spectacular", "family"], ["play"], "Spectaculars & concerts and Family shows will also be ticked"]
 ]) {
   test(`helper to planner: ${name}`, async ({ page }) => {
@@ -184,7 +184,7 @@ for (const [name, ans, on, off, words] of [
 }
 
 test("helper to planner: other answers tick nothing extra, and a type ticked by hand stays ticked", async ({ page }) => {
-  await openResults(page, { city: "london", kinds: ["play"], seed: 3, ans: { who: "solo", vibe: ["emotional"], known: "either", count: "few" } });
+  await openResults(page, { city: "london", kinds: ["play"], seed: 3, ans: { who: "adults", vibe: ["emotional"], known: "either", count: "few" } });
   await expect(page.locator("#mhAutoKinds")).toHaveCount(0);
   await page.locator(".mh-footer button.mh-btn.primary").click();
   await expect(page.locator("#continueBtn")).toBeVisible();
