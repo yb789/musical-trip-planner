@@ -158,6 +158,42 @@ test("Off-Broadway musicals are suggested only when their box is ticked", async 
   expect(withBox.filter(t => off.has(t)).length).toBeGreaterThan(0);
 });
 
+// 4 Dec 2026 (Yuval): he chose "Big spectacle" in the helper and found Spectaculars unticked in the
+// planner. The answers now tick the matching show types on the way to the planner: "Big spectacle"
+// ticks Spectaculars & concerts, "With children" ticks Family shows. Musicals are always ticked,
+// and nothing the visitor ticked is unticked.
+const kindBox = (page, id) => page.locator(`#kindPick input[data-kind-pick="${id}"]`);
+for (const [name, ans, on, off, words] of [
+  ["Big spectacle ticks Spectaculars & concerts", { who: "adults", vibe: ["spectacle"] }, ["spectacular"], ["family", "play"], "Spectaculars & concerts will also be ticked"],
+  ["With children ticks Family shows", { who: "family", vibe: ["feelgood"] }, ["family"], ["spectacular", "play"], "Family shows will also be ticked"],
+  ["both answers tick both types", { who: "family", vibe: ["spectacle", "feelgood"] }, ["spectacular", "family"], ["play"], "Spectaculars & concerts and Family shows will also be ticked"]
+]) {
+  test(`helper to planner: ${name}`, async ({ page }) => {
+    await openResults(page, { city: "london", kinds: [], seed: 3, ans: { ...ans, known: "either", count: "few" } });
+    await expect(page.locator("#mhAutoKinds")).toContainText(words);
+    await page.locator(".mh-footer button.mh-btn.primary").click();
+    await expect(page.locator("#continueBtn")).toBeVisible();
+    await expect(kindBox(page, "musical")).toBeChecked();
+    await expect(kindBox(page, "musical")).toBeDisabled();
+    for (const id of on) await expect(kindBox(page, id)).toBeChecked();
+    for (const id of off) await expect(kindBox(page, id)).not.toBeChecked();
+    // Remembered in this browser, as a tick made by hand is.
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("musicalPlannerHelper")).kinds);
+    for (const id of ["musical", ...on]) expect(saved).toContain(id);
+  });
+}
+
+test("helper to planner: other answers tick nothing extra, and a type ticked by hand stays ticked", async ({ page }) => {
+  await openResults(page, { city: "london", kinds: ["play"], seed: 3, ans: { who: "adults", vibe: ["emotional"], known: "either", count: "few" } });
+  await expect(page.locator("#mhAutoKinds")).toHaveCount(0);
+  await page.locator(".mh-footer button.mh-btn.primary").click();
+  await expect(page.locator("#continueBtn")).toBeVisible();
+  await expect(kindBox(page, "musical")).toBeChecked();
+  await expect(kindBox(page, "play")).toBeChecked();
+  await expect(kindBox(page, "spectacular")).not.toBeChecked();
+  await expect(kindBox(page, "family")).not.toBeChecked();
+});
+
 test("each step of the helper is counted", async ({ page }) => {
   await page.goto("/#/start");
   // Test browsers are opted out of the counter, so listen in its place.
