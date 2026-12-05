@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, CLOSING_SOON_SLUG, renderClosingSoon, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -10,6 +10,7 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //   /london/:slug/  /new-york/:slug/ -> ?type=show&city=…&slug=…  (a holiday slug such as
 //                                       christmas-eve or boxing-day is a Christmas & New Year day page)
 //   /london/running-times/ /new-york/running-times/ -> ?type=show&slug=running-times (every show's running time)
+//   /london/closing-soon/ /new-york/closing-soon/ -> ?type=show&slug=closing-soon (last performances soon)
 //   /guides/  /guides/:slug/         -> ?type=guide&slug=…
 //   /about/                          -> ?type=about
 //   /go?u=…&subId1=…                 -> ?type=go  (ticket redirect, lib/go.js)
@@ -84,6 +85,8 @@ export default async function handler(req, res) {
     }
     // /london/running-times/ and /new-york/running-times/: every show's running time, from the show guide.
     else if (type === "show" && CITIES[city] && slug === RUNNING_TIMES_SLUG) html = renderRunningTimes(city);
+    // /london/closing-soon/ and /new-york/closing-soon/: shows with an announced last performance soon.
+    else if (type === "show" && CITIES[city] && slug === CLOSING_SOON_SLUG) html = renderClosingSoon(city);
     else if (type === "show" && CITIES[city] && slug === CHRISTMAS_WEEK_SLUG) {
       // The whole Christmas-to-New-Year fortnight: the stored schedules of its two weeks, each only
       // while it is within 8 weeks (as the day pages).
