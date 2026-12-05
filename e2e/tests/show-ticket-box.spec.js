@@ -45,12 +45,14 @@ test.describe("show-page ticket box", () => {
     expect(r.box).not.toContain("27 Nov");
     // The price sits above the buttons with its seller named; the buttons carry no price.
     // "Tickets from £X" in big type above both buttons, with where the price was seen (27 Nov 2026).
-    expect(r.box).toContain('<span class="from">Tickets from £29<small>lowest price seen on Ticketmaster</small></span>');
-    expect(r.box).toContain('<span class="from">Tickets from £35<small>lowest price seen on Ticketmaster</small></span>');
+    expect(r.box).toContain('<span class="from">Tickets from <span translate="no">£29</span><small>lowest price seen on <span translate="no">Ticketmaster</span></small></span>');
+    expect(r.box).toContain('<span class="from">Tickets from <span translate="no">£35</span><small>lowest price seen on <span translate="no">Ticketmaster</span></small></span>');
     expect(r.box).toContain("ends about 5:15 pm");
     // Each slot: Ticketmaster and SeatPlan buttons of the same kind (27 Nov 2026, Yuval: "the same"),
     // both through /go, tagged top-<show>, each to that performance's page with that seller.
-    const buttons = [...r.box.matchAll(/<a class="btn tix (tm|sp)" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(m => ({ cls: m[1], href: m[2].replace(/&amp;/g, "&"), text: m[3] }));
+    // The seller name inside each button carries translate="no" (browser translation keeps it as
+    // written), so the button text is read with that inner mark removed.
+    const buttons = [...r.box.matchAll(/<a class="btn tix (tm|sp)" href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(m => ({ cls: m[1], href: m[2].replace(/&amp;/g, "&"), text: m[3].replace(/<span translate="no">([^<]+)<\/span>/g, "$1") }));
     expect(buttons.map(b => b.text)).toEqual(["Ticketmaster ↗", "SeatPlan ↗", "Ticketmaster ↗", "SeatPlan ↗"]);
     // Each seller its own colour (Yuval, 27 Nov): Ticketmaster blue (class tm), SeatPlan dark red (sp).
     expect(buttons.map(b => b.cls)).toEqual(["tm", "sp", "tm", "sp"]);

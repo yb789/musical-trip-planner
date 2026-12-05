@@ -11,34 +11,41 @@
 
   const QUESTIONS = [
     { key: 'who', q: 'Who’s coming?', opts: [
-      ['solo', 'Just me', 'A solo trip, happy to see anything'],
-      ['couple', 'The two of us', 'A date night or a couple’s trip'],
-      ['family', 'Family with kids', 'Needs to work for younger audiences'],
-      ['group', 'A group of friends', 'Something fun to share']] },
+      // 4 Dec 2026: "Just me" and "The two of us" changed nothing or guessed at taste (a couple was
+      // nudged to sad shows). Who is coming now only decides what is suitable; taste is question 2.
+      ['adults', 'Just adults', 'On your own, as a couple or with friends: nothing is off the table'],
+      ['teens', 'With teenagers', 'Ages 12 and up: no adults-only shows'],
+      ['family', 'With children', 'Needs to work for under-12s'],
+      ['group', 'A group celebration', 'A birthday or a big night out: something fun to share']] },
     // multi: up to two answers (3 Dec 2026). One mood alone left most shows level on points.
     { key: 'vibe', q: 'What kind of night out?', multi: 2, opts: [
       ['spectacle', 'Big spectacle', 'Huge sets, effects and wow moments'],
-      ['feelgood', 'Feel-good and singalong', 'Songs you know, leave smiling'],
+      ['feelgood', 'Feel-good songs you know', 'Sing along, leave smiling'],
       ['emotional', 'A moving story', 'A score and story that stay with you'],
-      ['edgy', 'Funny and irreverent', 'Sharp, cheeky, a bit edgy']] },
-    { key: 'known', q: 'A classic, or something newer?', opts: [
-      ['classic', 'A show I’ve heard of', 'Famous titles and long-running hits'],
-      ['new', 'Something newer', 'Recent and lesser-known shows'],
-      ['either', 'Surprise me', 'Either is fine']] },
+      // 4 Dec 2026: "Funny and irreverent" (tag edgy) held both comedies and dark shows such as
+      // Cabaret and The Lost Boys. Two moods now: comedy and dark.
+      ['comedy', 'Laugh-out-loud comedy', 'Silly, sharp or cheeky'],
+      ['dark', 'Dark and gripping', 'Thrillers, villains and stories with bite']] },
+    // The guide's `familiar` flag says how famous a show is, not how new: the choices say so now.
+    { key: 'known', q: 'Famous titles, or hidden gems?', opts: [
+      ['classic', 'Famous titles', 'The big names most people have heard of'],
+      ['new', 'Hidden gems', 'Lesser-known shows, many of them newer'],
+      ['either', 'Surprise me', 'A mix of both']] },
     { key: 'count', q: 'How many shows are you planning to see?', opts: [
       ['few', '1–2 shows', 'We’ll suggest 3 to choose from'],
       ['some', '3–4 shows', 'We’ll suggest 5 to choose from'],
       ['many', '5 or more', 'We’ll suggest 8 to choose from']] }
   ];
   const RESULT_COUNT = { few: 3, some: 5, many: 8 };
-  const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', edgy: 'funny and irreverent' };
-  const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', edgy: 'Funny & irreverent' };
+  const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', comedy: 'a comedy', dark: 'dark and gripping' };
+  const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', comedy: 'Comedy', dark: 'Dark' };
   const AUD_PILL = { family: 'Family-friendly', teens: 'Teens and up', adults: 'Adults' };
-  const WHO_LBL = { solo: 'just you', couple: 'the two of you', family: 'family with kids', group: 'a group of friends' };
-  const KNOWN_LBL = { classic: 'well-known shows', new: 'newer shows', either: 'any show' };
+  const WHO_LBL = { adults: 'just adults', teens: 'with teenagers', family: 'with children', group: 'a group celebration' };
+  const KNOWN_LBL = { classic: 'famous titles', new: 'hidden gems', either: 'famous or not' };
   const VIBES = Object.keys(VIBE_WHY);
   // The moods chosen in the quiz, as a list (older visits saved a single one).
-  const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).filter(v => VIBES.includes(v)).slice(0, 2);
+  // An answer saved before 4 Dec 2026 may say 'edgy' (now 'comedy').
+  const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).map(v => v === 'edgy' ? 'comedy' : v).filter((v, i, l) => VIBES.includes(v) && l.indexOf(v) === i).slice(0, 2);
   // Steps are counted without anything personal (static/events.js); see lib/events.js for the names.
   const track = (ev, extra) => { try { window.mtpTrack && window.mtpTrack(ev, { city: hs.city, ...(extra || {}) }); } catch {} };
 
@@ -64,6 +71,8 @@
     if (x.ans && typeof x.ans === 'object') hs.ans = x.ans;
     const v = vibesOf(hs.ans);
     if (v.length) hs.ans.vibe = v; else delete hs.ans.vibe;
+    // 'Just me' and 'The two of us' (before 4 Dec 2026) are both 'Just adults' now.
+    if (hs.ans.who === 'solo' || hs.ans.who === 'couple') hs.ans.who = 'adults';
     if (Number.isInteger(x.seed) && x.seed > 0) hs.seed = x.seed;
     for (const c of CITIES) if (Array.isArray(x.short?.[c])) hs.short[c] = x.short[c].filter(v => typeof v === 'string');
     if (Array.isArray(x.kinds)) hs.kinds = ['musical', ...x.kinds.filter(k => k !== 'musical' && KINDS.some(([id]) => id === k))];
@@ -122,6 +131,14 @@
     persist();
     try { if (state.start && state.end) refreshPlanner(); } catch {}
     document.dispatchEvent(new CustomEvent('mh-kinds-change'));
+  };
+  // The box that has to be ticked for this show to appear ("Find a show" in the planner offers it).
+  window.mhKindBoxFor = name => {
+    const g = window.mhGuideEntry(name);
+    const k = kindOfName(name);
+    const id = g && g.offBroadway && curCity() === 'broadway' && k === 'musical' ? 'offbroadway' : boxOf(k);
+    const row = kindsFor(curCity()).find(([x]) => x === id);
+    return row ? { id, label: row[1] } : null;
   };
   window.mhGuideEntry = name => {
     const city = (typeof state !== 'undefined' && CITIES.includes(state.city)) ? state.city : hs.city;
@@ -190,10 +207,13 @@
         else if (g.audience === 'family') { score += 3; fit.push('good for families'); }
         else { score -= 1; miss.push('better for teens and up'); }
       }
-      if (a.who === 'couple' && gv.includes('emotional')) { score += 1; fit.push('a good date night'); }
-      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'edgy')) { score += 1; fit.push('fun with friends'); }
-      if (a.known === 'classic') { if (g.familiar) { score += 2; fit.push('a show most people have heard of'); } else miss.push('less well known'); }
-      if (a.known === 'new') { if (!g.familiar) { score += 2; fit.push('a newer or lesser-known pick'); } else miss.push('well known rather than new'); }
+      if (a.who === 'teens') {
+        if (g.audience === 'adults') { score -= 6; miss.push('for adults: check the age guidance'); }
+        else if (g.audience === 'teens') { score += 1; fit.push('pitched at teens and up'); }
+      }
+      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'comedy')) { score += 1; fit.push('fun to share'); }
+      if (a.known === 'classic') { if (g.familiar) { score += 2; fit.push('a famous title'); } else miss.push('less well known'); }
+      if (a.known === 'new') { if (!g.familiar) { score += 2; fit.push('a hidden gem'); } else miss.push('a famous title, not a hidden gem'); }
       return { g, score, fit, miss, why: fit, soon: endsSoon(g), order: mix(hs.seed, g.id) };
     });
     scored.sort((x, y) => y.score - x.score || (x.soon || '9').localeCompare(y.soon || '9') || x.order - y.order || x.g.title.localeCompare(y.g.title));
@@ -244,22 +264,25 @@
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
         ${CITIES.map(c => `<button type="button" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}">${c === 'london' ? 'London · West End' : 'New York · Broadway'}</button>`).join('')}
       </div>
-      <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
-      <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
-        ${kindsFor(hs.city).map(([id, label]) => `<label class="mh-kind${id === 'musical' ? ' mh-kind-fixed' : ''}"><input type="checkbox" data-act="kind" data-kind="${id}" ${hs.kinds.includes(id) ? 'checked' : ''} ${id === 'musical' ? 'disabled' : ''}> ${label}</label>`).join('')}
-      </div>
-      <p class="small mh-kinds-note">Musicals are always included. Tick the others to see them in the planner too — ${hs.city === 'broadway' ? 'Off-Broadway musicals such as Little Shop of Horrors, ' : ''}Harry Potter and the Cursed Child, Stranger Things, ABBA Voyage, ${hs.city === 'broadway' ? 'the Rockettes and every concert and show at Radio City Music Hall' : 'concerts at London theatres and halls'}, and more.</p>
       <h2 class="mh-q">What would you like to do?</h2>
       <div class="mh-paths">
         <button type="button" class="mh-card" data-act="know"><span class="mh-icon">${ICON_CAL}</span><span class="mh-card-title">I know what I want to see</span><span class="mh-card-text">Pick your dates and choose a matinee and an evening show for each day.</span><span class="mh-card-cta">Go to the planner →</span></button>
         <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 1 minute</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 4 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
       </div>
+      <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
+      <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
+      <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
+        ${kindsFor(hs.city).map(([id, label]) => `<label class="mh-kind${id === 'musical' ? ' mh-kind-fixed' : ''}"><input type="checkbox" data-act="kind" data-kind="${id}" ${hs.kinds.includes(id) ? 'checked' : ''} ${id === 'musical' ? 'disabled' : ''}> ${label}</label>`).join('')}
+      </div>
+      <p class="small mh-kinds-note">Musicals are always included. Tick the others to see them in the planner too — ${hs.city === 'broadway' ? 'Off-Broadway musicals such as Little Shop of Horrors, ' : ''}Harry Potter and the Cursed Child, Stranger Things, ABBA Voyage, ${hs.city === 'broadway' ? 'the Rockettes and every concert and show at Radio City Music Hall' : 'concerts at London theatres and halls'}, and more.</p>
       <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> <a href="/guides/">Theatre trip guides</a></nav>
       ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       ${saved ? `<div class="mh-note"><div><b>Welcome back.</b> This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>` : ''}
     </div>`;
     // "Find a show by name" (static/show-search.js). The screen is redrawn when a city or a kind is
     // tapped, so what was typed is carried over. If that script has not loaded yet, it fills the box itself.
+    paintToday();
+    loadToday(hs.city);
     const box = $id('mhSearch');
     window.mtpShowSearch?.mount(box);
     const field = box.querySelector('input');
@@ -296,6 +319,45 @@
       weekPrices[city] = Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' && PRICE_OK.test(v)));
       if (hs.screen === 'results' && hs.city === city && Object.keys(weekPrices[city]).length) renderResults();
     }).catch(() => { weekPrices[city] = {}; });
+  }
+  // ---- "On today" on the opening screen (4 Dec 2026) ----
+  // Half of all page views land here and few visitors went on to choose dates, so the screen shows
+  // something useful straight away: the shows still to start today in the chosen city, each linking
+  // to its own page (times and ticket buttons). From /api/pages?type=today (the stored schedule);
+  // when that has nothing, the block stays hidden.
+  const todayData = {};
+  const clock12 = t => { const [hh, mm] = t.split(':').map(Number); return `${hh % 12 || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''}${hh < 12 ? 'am' : 'pm'}`; };
+  function loadToday(city) {
+    if (city in todayData) return;
+    todayData[city] = null;
+    fetch(`/api/pages?type=today&city=${city}`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const shows = todayRows(j, 4);
+      todayData[city] = { total: Math.max(Number(j && j.total) || 0, shows.length), shows };
+      if (hs.screen === 'welcome' && hs.city === city) paintToday();
+    }).catch(() => { todayData[city] = { total: 0, shows: [] }; });
+  }
+  const todayRows = (j, max) => (j && Array.isArray(j.shows) ? j.shows : []).filter(s => s && typeof s.id === 'string' && /^[a-z0-9-]+$/.test(s.id) && typeof s.title === 'string' && s.title && /^\d\d:\d\d$/.test(s.time || '')).slice(0, max);
+  // The "show all" button: the rest of today's shows open in place, under the first four.
+  function loadAllToday(city) {
+    const t = todayData[city];
+    if (!t || t.all || t.loading) return;
+    t.loading = true; paintToday();
+    fetch(`/api/pages?type=today&city=${city}&all=1`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const shows = todayRows(j, 80);
+      if (shows.length > t.shows.length) { t.shows = shows; t.total = shows.length; t.all = true; } else t.failed = true;
+    }).catch(() => { t.failed = true; }).then(() => { t.loading = false; if (hs.screen === 'welcome' && hs.city === city) paintToday(); });
+  }
+  function paintToday() {
+    const box = $id('mhToday');
+    if (!box) return;
+    const t = todayData[hs.city];
+    if (!t || !t.shows.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const london = hs.city === 'london';
+    box.innerHTML = `<h2 class="mh-today-h">Still to play today ${london ? 'in the West End' : 'on Broadway'}</h2>
+      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : '<span class="mh-today-from mh-today-noprice">See prices</span>'}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
+      ${t.total > t.shows.length && !t.failed ? `<button type="button" class="mh-today-all" data-today-all${t.loading ? ' disabled' : ''}>${t.loading ? 'Loading today’s shows…' : `${t.total - t.shows.length} more shows play today. Press here to see them all ▾`}</button>` : ''}
+      <p class="mh-today-more">${t.all ? `All ${t.shows.length} shows still to start today are listed. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
+    box.hidden = false;
   }
   function tripPrices(city) {
     try {
@@ -406,6 +468,9 @@
   overlay.addEventListener('click', e => {
     const tix = e.target.closest('a[data-tix]');
     if (tix) { track('helper_tickets', { show: tix.dataset.tix }); return; }
+    const today = e.target.closest('a[data-today]');
+    if (today) { track('home_today', { show: today.dataset.today }); return; }
+    if (e.target.closest('[data-today-all]')) { track('home_today_more'); loadAllToday(hs.city); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
