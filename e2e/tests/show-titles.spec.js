@@ -26,7 +26,9 @@ test.describe("show-page titles", () => {
         noRuntime: showMeta({ show, c, venue: show.venue, mats, eves, now }),
       }));`);
     expect(r.both.title).toBe("The Phantom of the Opera Matinee, Finish & Running Times (Nov 2026) · London");
-    expect(r.both.description).toContain("Running time 2h 30m.");
+    // Since 5 Dec 2026 the running time opens the description as the answer to "how long is <show>?"
+    // (show-runtime-answer.spec.js), instead of a "Running time 2h 30m." sentence after the times.
+    expect(r.both.description.startsWith("How long is The Phantom of the Opera? About 2 hours 30 minutes.")).toBe(true);
     expect(r.both.description).toContain("ends ~5pm");
     expect(r.evOnly.title).toBe("The Phantom of the Opera Show, Finish & Running Times (Nov 2026) · London");
     expect(r.noTimes.title).toBe("The Phantom of the Opera Show Times & Running Time (Nov 2026) · London");
