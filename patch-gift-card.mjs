@@ -19,7 +19,7 @@ function mustReplace(search, replacement, label) {
 
 mustReplace(
   '<div id="bookList"></div><h3>Save or share your plan</h3>',
-  '<div id="bookList"></div><div class="gift-entry"><h3>Giving this trip as a gift? 🎁</h3><p class="book-intro">Book the tickets above from the ticket seller first (we don\'t sell tickets), then print a card to wrap that shows the shows, dates and theatres. Haven\'t picked dates yet? Make a promise card instead.</p><button type="button" id="giftBtn">Make it a gift</button></div><h3>Save or share your plan</h3>',
+  '<div id="bookList"></div><div class="gift-entry"><h3>Giving this trip as a gift? 🎁</h3><p class="book-intro">Make a card to wrap with the dates and the shows. Each show says whether it is booked and paid (book it above from the ticket seller: we don\'t sell tickets) or planned, to book together later. Haven\'t picked dates yet? Make a promise card instead.</p><button type="button" id="giftBtn">Make it a gift</button></div><h3>Save or share your plan</h3>',
   'export panel gift section'
 );
 

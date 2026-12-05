@@ -186,5 +186,5 @@ test("gift card: the show and the theatre printed on the card are marked", async
   expect(res.ok()).toBe(true);
   const src = await res.text();
   expect(src, "show name on the gift card").toContain('<div class="gc-show"><span translate="no">');
-  expect(src, "theatre on the gift card").toMatch(/<div class="gc-detail">\$\{venue\?`<span translate="no">/);
+  expect(src, "theatre on the gift card").toMatch(/<div class="gc-detail">\$\{i\.venue\?`<span translate="no">/);
 });
