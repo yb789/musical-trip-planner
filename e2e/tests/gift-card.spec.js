@@ -1,7 +1,11 @@
-// "Make it a gift" (Christmas 2026): after Finish planning, a giver can print a card for the trip.
-// The site sells no tickets, so the flow must say that plainly: buy from the ticket seller first,
-// mark the shows as booked, then print. The card shows the booked shows, has no ticket links, and
-// says it is not a ticket. A promise ("IOU") card is offered for givers who haven't picked dates.
+// "Make it a gift" (Christmas 2026): a giver can save or print a card for the trip.
+// The site sells no tickets, so the flow must say that plainly: the tickets come from the ticket
+// seller. Each show on the card says whether it is booked and paid or only planned, to book
+// together (5 Dec 2026). The card has no ticket links and says it is not a ticket. It is saved as a
+// real PDF file, because the print window does nothing on many phones (5 Dec 2026). It can be made
+// from the planner as soon as the dates are chosen (5 Dec 2026). A promise ("IOU") card is offered
+// for givers who haven't picked dates.
+import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +37,27 @@ async function openPlanner(page, city, { from = "/", viaBanner = false } = {}) {
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
 }
 
+// Saves the card with the PDF button the way a phone without a working print window does it:
+// window.print() does nothing and there is no share sheet, so the file must still come out.
+// Returns the PDF's text (jsPDF writes it uncompressed), or null when the PDF library (CDN) can't load.
+async function saveGiftPdf(page, nameRe) {
+  const ok = await page.evaluate(() => window.mhPdfKit.load().then(() => true, () => false));
+  if (!ok) { test.info().annotations.push({ type: "not tested", description: "gift card PDF: the PDF library (CDN) could not be loaded" }); return null; }
+  await page.evaluate(() => {
+    window.print = () => { window.__printCalled = true; };
+    try { Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }); } catch {}
+  });
+  const download = page.waitForEvent("download", { timeout: 60_000 });
+  await page.locator("#giftPdf").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(nameRe);
+  const text = fs.readFileSync(await file.path(), "latin1");
+  expect(text.startsWith("%PDF"), "the gift card download is not a PDF").toBe(true);
+  expect(await page.evaluate(() => !!window.__printCalled), "the PDF button fell back to the print window").toBe(false);
+  return text;
+}
+const pdfString = t => t.replace(/[\\()]/g, c => "\\" + c); // how jsPDF writes a string in the file
+
 async function chooseShow(page, slot, avoid = []) {
   await page.locator(`button.pc-slot.empty[data-slot="${slot}"]`).filter({ hasText: /Choose/ }).first().click();
   await expect(page.locator("#pcModalTitle")).toBeVisible();
@@ -59,28 +84,45 @@ for (const city of CITIES) {
     const entry = page.locator(".gift-entry");
     await expect(entry).toContainText("Giving this trip as a gift?");
     await expect(entry).toContainText("we don't sell tickets");
+    await expect(entry).toContainText("planned, to book together later");
     await page.locator("#giftBtn").click();
 
-    // How it works, in order: buy from the seller, mark as booked, print.
+    // How it works, in order: choose (shows or just dates), buy from the seller and mark as booked, save.
     const dialog = page.locator(".gift-modal");
     await expect(page.locator("#giftTitle")).toHaveText("Give this trip as a gift");
     const how = dialog.locator(".gift-how li");
     await expect(how).toHaveCount(3);
-    await expect(how.nth(0)).toContainText("Buy the tickets from the ticket seller");
-    await expect(how.nth(0)).toContainText("doesn't sell tickets");
-    await expect(how.nth(1)).toContainText("Mark each show as booked");
+    await expect(how.nth(0)).toContainText("booked and paid");
+    await expect(how.nth(0)).toContainText("planned");
+    await expect(how.nth(1)).toContainText("Buy the tickets from the ticket seller");
+    await expect(how.nth(1)).toContainText("doesn't sell tickets");
+    await expect(how.nth(1)).toContainText("mark each show as booked");
+    await expect(how.nth(2)).toContainText("Save the card as a PDF");
     await expect(how.nth(2)).toContainText("It is not a ticket");
 
-    // Nothing booked yet: the giver is told to book first, and an empty card can't be printed.
+    // Nothing booked yet: both shows are on the card, each saying it is planned, to book together
+    // (5 Dec 2026, Yuval: the card must say whether a show is only planned or booked and paid).
+    const card = page.locator("#giftPreview .gift-card");
     await expect(dialog.locator('input[name="giftMode"][value="trip"]')).toBeChecked();
     await expect(dialog.locator(".gift-none")).toContainText("None of these shows is marked as booked yet");
+    await expect(dialog.locator(".gift-none")).toContainText("Planned · we'll book it together");
     await expect(dialog.locator(".gift-shows li")).toHaveCount(2);
     await expect(dialog.locator(".gift-status.no")).toHaveCount(2);
-    await expect(dialog.locator(".gift-shows input[type=checkbox]:checked")).toHaveCount(0);
-    await expect(page.locator("#giftWarn")).toHaveText("Tick at least one show to put it on the card.");
-    await expect(page.locator("#giftPrint")).toBeDisabled();
+    await expect(dialog.locator(".gift-status.no").first()).toHaveText("Planned, not booked");
+    await expect(dialog.locator(".gift-shows input[type=checkbox]:checked")).toHaveCount(2);
+    await expect(card.locator(".gc-dates")).toContainText(String(tripDates().end.getFullYear()));
+    await expect(card.locator(".gc-shows li")).toHaveCount(2);
+    await expect(card.locator(".gc-status.planned")).toHaveCount(2);
+    await expect(card.locator(".gc-status.planned").first()).toHaveText("Planned · we'll book it together");
+    await expect(card.locator(".gc-status.booked")).toHaveCount(0);
+    await expect(card.locator(".gc-note")).toContainText("a promise, not a ticket");
+    await expect(card.locator(".gc-note")).toContainText("book the tickets together");
+    await expect(page.locator("#giftWarn")).toContainText("on the card as planned, not booked");
+    await expect(page.locator("#giftWarn")).not.toHaveClass(/stop/);
+    await expect(page.locator("#giftPdf")).toBeEnabled();
+    await expect(page.locator("#giftPrint")).toBeEnabled();
 
-    // "Book it first" opens the usual Buy tickets box, on top of this dialog; the giver can come back.
+    // "Book it now" opens the usual Buy tickets box, on top of this dialog; the giver can come back.
     await dialog.locator(".gift-book").first().click();
     await expect(page.locator("#leaveTitle")).toBeVisible();
     // Every seller link goes through /go, the official site too when neither seller has the show.
@@ -91,7 +133,7 @@ for (const city of CITIES) {
     await expect(page.locator("#leaveTitle")).toBeHidden();
     await expect(page.locator("#giftTitle")).toBeVisible();
 
-    // Mark the first show as booked from here: it goes on the card and the booking list agrees.
+    // Mark the first show as booked from here: the card says so, and the booking list agrees.
     const first = dialog.locator(".gift-shows li").first();
     const firstName = (await first.locator("b").textContent()).trim();
     await first.locator(".gift-mark").click();
@@ -99,11 +141,17 @@ for (const city of CITIES) {
     await expect(dialog.locator(".gift-shows li").first().locator("input[type=checkbox]")).toBeChecked();
     await expect(dialog.locator(".gift-none")).toHaveCount(0);
     await expect(page.locator("#bookList .book-badge").first()).toContainText("Booked");
+    await expect(card.locator(".gc-shows li").first().locator(".gc-status")).toHaveText("✓ Booked and paid");
+    await expect(card.locator(".gc-shows li").nth(1).locator(".gc-status")).toHaveText("Planned · we'll book it together");
+    await expect(card.locator(".gc-note")).toContainText("For the booked shows the tickets come from the ticket seller");
+    await expect(card.locator(".gc-note")).toContainText("The planned shows we'll book together");
 
-    const card = page.locator("#giftPreview .gift-card");
+    // Untick the planned show: a card of booked shows only.
+    await dialog.locator(".gift-shows li").nth(1).locator("input[type=checkbox]").uncheck();
     await expect(card.locator(".gc-head")).toHaveText(city.going);
     await expect(card.locator(".gc-shows li")).toHaveCount(1);
     await expect(card.locator(".gc-show")).toContainText(firstName);
+    await expect(card.locator(".gc-status")).toHaveText("✓ Booked and paid");
     await expect(card.locator(".gc-when")).toContainText(/\d{1,2}:\d{2}/);
     await expect(card.locator(".gc-note")).toContainText("This card is not a ticket");
     await expect(card.locator(".gc-note")).toContainText("from the ticket seller");
@@ -111,11 +159,12 @@ for (const city of CITIES) {
     await expect(page.locator("#giftWarn")).toBeHidden();
     await expect(page.locator("#giftPrint")).toBeEnabled();
 
-    // Ticking a show that isn't booked warns the giver to book it before giving the card.
+    // Ticking the unbooked show again puts it back as planned, with a note to the giver.
     await dialog.locator(".gift-shows li").nth(1).locator("input[type=checkbox]").check();
     await expect(card.locator(".gc-shows li")).toHaveCount(2);
-    await expect(page.locator("#giftWarn")).toContainText("not marked as booked");
-    await expect(page.locator("#giftWarn")).toContainText("before you give the card");
+    await expect(card.locator(".gc-status.planned")).toHaveCount(1);
+    await expect(page.locator("#giftWarn")).toContainText("planned, not booked");
+    await expect(page.locator("#giftWarn")).toContainText("I've booked it");
     await dialog.locator(".gift-shows li").nth(1).locator("input[type=checkbox]").uncheck();
     await expect(page.locator("#giftWarn")).toBeHidden();
 
@@ -126,6 +175,16 @@ for (const city of CITIES) {
     await expect(card.locator(".gc-to")).toHaveText("For Mum");
     await expect(card.locator(".gc-from")).toHaveText("With love from Dan");
     await expect(card.locator(".gc-msg")).toHaveText("Happy Christmas!");
+
+    // Saving the card gives a real PDF file even where the print window does nothing (Yuval's
+    // phone, 5 Dec 2026: no PDF came out). It says the same as the card.
+    const pdf = await saveGiftPdf(page, new RegExp(`^theatre-gift-card-${city.area === "West End" ? "west-end" : "broadway"}-for-mum\\.pdf$`));
+    if (pdf) {
+      for (const t of ["For Mum", city.going, "Happy Christmas!", "BOOKED AND PAID", "With love from Dan", "This card is not a ticket.", "Planned with musicaltripplanner.com"])
+        expect(pdf, `the PDF should say "${t}"`).toContain(pdfString(t));
+      expect(pdf).not.toContain("PLANNED - WE'LL BOOK IT TOGETHER");
+      expect(pdf).not.toMatch(/\/URI|\/go\?/); // no links on a present
+    }
 
     // Printing prints only the card.
     await page.evaluate(() => {
@@ -174,6 +233,55 @@ for (const city of CITIES) {
   });
 }
 
+// 5 Dec 2026, Yuval: with only the dates chosen, "Make it a gift" offered "Dates not chosen yet",
+// and the only way in was through Finish planning. Now the planner's own toolbar has the button,
+// and with dates chosen the card is the trip card: the dates, and "we'll choose the shows together".
+for (const city of CITIES) {
+  test(`${city.area}: a gift card straight from the planner, with only the dates chosen`, async ({ page }) => {
+    await openPlanner(page, city);
+    const btn = page.locator("#giftTripBtn");
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText("🎁 Make it a gift");
+    await btn.click();
+    await expect(page.locator("#giftTitle")).toBeVisible();
+    const dialog = page.locator(".gift-modal");
+    await expect(dialog.locator('input[name="giftMode"][value="trip"]')).toBeChecked();
+    await expect(dialog.locator('label:has(input[value="trip"])')).toContainText("This trip");
+    await expect(dialog.locator('label:has(input[value="iou"])')).toContainText("No dates yet");
+    await expect(dialog.locator(".gift-noshows")).toContainText("The card will show your dates");
+    const card = page.locator("#giftPreview .gift-card");
+    await expect(card.locator(".gc-head")).toHaveText(city.going);
+    const { start, end } = tripDates();
+    const month = d => d.toLocaleDateString("en-GB", { month: "long" });
+    await expect(card.locator(".gc-dates")).toContainText(String(end.getDate()));
+    await expect(card.locator(".gc-dates")).toContainText(month(end));
+    await expect(card.locator(".gc-dates")).toContainText(month(start));
+    await expect(card.locator(".gc-tbc")).toHaveText("The shows: we'll choose them together.");
+    await expect(card.locator(".gc-shows")).toHaveCount(0);
+    await expect(card.locator(".gc-note")).toContainText("a promise, not a ticket");
+    await expect(page.locator("#giftWarn")).toBeHidden();
+    await expect(page.locator("#giftPdf")).toBeEnabled();
+    const pdf = await saveGiftPdf(page, /^theatre-gift-card-(west-end|broadway)\.pdf$/);
+    if (pdf) {
+      expect(pdf).toContain(pdfString("The shows: we'll choose them together."));
+      expect(pdf).toContain(pdfString(city.going));
+    }
+    await page.locator("#giftClose").click();
+
+    // A show chosen but not booked goes on the card as planned; no Finish planning needed.
+    const show = await chooseShow(page, "evening");
+    await btn.click();
+    await expect(card.locator(".gc-shows li")).toHaveCount(1);
+    await expect(card.locator(".gc-status")).toHaveText("Planned · we'll book it together");
+    await expect(card.locator(".gc-tbc")).toHaveCount(0);
+    const pdf2 = await saveGiftPdf(page, /^theatre-gift-card-(west-end|broadway)\.pdf$/);
+    if (pdf2) expect(pdf2).toContain("PLANNED - WE'LL BOOK IT TOGETHER");
+    expect(show).toBeTruthy();
+    await page.locator("#giftClose").click();
+    await expect(page.locator("#giftTitle")).toBeHidden();
+  });
+}
+
 test("people find it: Christmas banner on the opening screen, gift mode, and the dialog opens at the end", async ({ page }) => {
   // The banner shows from 15 Nov to 24 Dec.
   await page.goto("/");
@@ -198,19 +306,23 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await expect(page.locator(".gift-banner")).toHaveCount(1);
 
   // "Plan a gift trip" goes on to the planner, which reminds them it's a gift and walks them
-  // through the steps in order (bug 28 Nov 2026: "Make the card now" was offered before any show
-  // was chosen, which made no sense). No card button until a show is booked.
+  // through the steps in order. Since 5 Dec 2026 the card can be made at every step once the dates
+  // are chosen (Yuval: with only dates chosen there was no way to wrap it), because the card now
+  // carries the dates and says which shows are only planned (it replaced the 28 Nov rule of no card
+  // before a show was booked, when the card could only list booked shows).
   await openPlanner(page, CITIES[0], { from: "/?gift=1", viaBanner: true });
   const ribbon = page.locator("#giftRibbon");
   await expect(ribbon).toBeVisible();
   await expect(ribbon).toContainText("Planning a gift.");
   await expect(ribbon).toContainText("Step 1 of 3");
   await expect(ribbon).toContainText("choose the shows");
-  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
+  await expect(ribbon).toContainText("or make the card now for these dates");
+  await expect(ribbon.locator(".gr-card")).toHaveText("Make the gift card");
   const matinee = await chooseShow(page, "matinee");
   await expect(ribbon).toContainText("Step 2 of 3");
   await expect(ribbon).toContainText("book the tickets from the ticket seller");
-  await expect(ribbon.locator(".gr-card")).toHaveCount(0);
+  await expect(ribbon).toContainText("say you'll book them together");
+  await expect(ribbon.locator(".gr-card")).toHaveText("Make the gift card");
   await chooseShow(page, "evening", [matinee]);
 
   // Finishing opens the gift dialog by itself, over "Your plan is ready".

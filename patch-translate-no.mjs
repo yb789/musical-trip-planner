@@ -131,11 +131,11 @@ rep('helper not-playing list',
 // ---- Gift card (added 28 Nov 2026): the show and the theatre on the card itself ----
 // The card is printed or saved from the translated page, so a translated title would end up on paper.
 rep('gift card show',
-  '<div class="gc-show">${esc(title(c))}',
-  '<div class="gc-show">' + span('${esc(title(c))}'));
+  '<div class="gc-show">${esc(i.title)}',
+  '<div class="gc-show">' + span('${esc(i.title)}'));
 rep('gift card theatre',
-  "<div class=\"gc-detail\">${venue?esc(venue):''}",
-  "<div class=\"gc-detail\">${venue?`" + span('${esc(venue)}') + "`:''}");
+  "<div class=\"gc-detail\">${i.venue?esc(i.venue):''}",
+  "<div class=\"gc-detail\">${i.venue?`" + span('${esc(i.venue)}') + "`:''}");
 
 s = s.replace('</head>', '<!-- TRANSLATE_NO_PATCH --></head>');
 fs.writeFileSync(file, s);

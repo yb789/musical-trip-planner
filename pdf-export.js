@@ -150,17 +150,19 @@
   function isTouch() {
     return window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
   }
-  async function deliver(blob) {
-    const name = fileName();
+  // Phones: the share sheet (save to Files, print, send); computers, or when sharing isn't allowed:
+  // a download. Runs the share straight from the tap (no await before it), as iPhones require.
+  async function deliverAs(blob, name, title) {
     if (isTouch() && typeof File === 'function' && navigator.canShare) {
       const file = new File([blob], name, { type: 'application/pdf' });
       if (navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Musical trip schedule' }); return; }
+        try { await navigator.share({ files: [file], title }); return; }
         catch (e) { if (e && e.name === 'AbortError') return; }
       }
     }
     download(blob, name);
   }
+  function deliver(blob) { return deliverAs(blob, fileName(), 'Musical trip schedule'); }
 
   function setBusy(on) {
     const b = document.getElementById('pdfBtn');
@@ -275,6 +277,8 @@
     }
   }
   window.mhBuildPdf = buildPdf;
+  // Shared with the gift card (gift-card.js), which draws its own PDF with the same library.
+  window.mhPdfKit = { load: loadLibs, ready: libsReady, deliver: deliverAs, isTouch, clean };
 
   exportPdf = exportPdfFile;
   const pdfBtn = document.getElementById('pdfBtn');
