@@ -48,14 +48,14 @@ test.describe("show-page ticket box", () => {
     expect(r.box).toContain('<span class="from">Tickets from <span translate="no">£29</span><small>lowest price seen on <span translate="no">Ticketmaster</span></small></span>');
     expect(r.box).toContain('<span class="from">Tickets from <span translate="no">£35</span><small>lowest price seen on <span translate="no">Ticketmaster</span></small></span>');
     expect(r.box).toContain("ends about 5:15 pm");
-    // Each slot: Ticketmaster and SeatPlan buttons of the same kind (27 Nov 2026, Yuval: "the same"),
+    // Each slot: SeatPlan then Ticketmaster (Yuval, 5 Dec 2026: SeatPlan always first), buttons of the same kind (27 Nov 2026, Yuval: "the same"),
     // both through /go, tagged top-<show>, each to that performance's page with that seller.
     // The seller name inside each button carries translate="no" (browser translation keeps it as
     // written), so the button text is read with that inner mark removed.
     const buttons = [...r.box.matchAll(/<a class="btn tix (tm|sp)" href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(m => ({ cls: m[1], href: m[2].replace(/&amp;/g, "&"), text: m[3].replace(/<span translate="no">([^<]+)<\/span>/g, "$1") }));
-    expect(buttons.map(b => b.text)).toEqual(["Ticketmaster ↗", "SeatPlan ↗", "Ticketmaster ↗", "SeatPlan ↗"]);
+    expect(buttons.map(b => b.text)).toEqual(["SeatPlan ↗", "Ticketmaster ↗", "SeatPlan ↗", "Ticketmaster ↗"]);
     // Each seller its own colour (Yuval, 27 Nov): Ticketmaster blue (class tm), SeatPlan dark red (sp).
-    expect(buttons.map(b => b.cls)).toEqual(["tm", "sp", "tm", "sp"]);
+    expect(buttons.map(b => b.cls)).toEqual(["sp", "tm", "sp", "tm"]);
     const sellerPages = buttons.map(b => {
       const u = new URL(b.href, "https://musicaltripplanner.com");
       expect(u.pathname).toBe("/go");
@@ -63,18 +63,18 @@ test.describe("show-page ticket box", () => {
       return u.searchParams.get("u");
     });
     expect(sellerPages).toEqual([
-      "https://www.ticketmaster.co.uk/wicked/event/2026-11-281430",
       "https://seatplan.com/london/wicked-tickets/tickets/28-nov-2026/2-30pm/",
-      "https://www.ticketmaster.co.uk/wicked/event/2026-11-281930",
+      "https://www.ticketmaster.co.uk/wicked/event/2026-11-281430",
       "https://seatplan.com/london/wicked-tickets/tickets/28-nov-2026/7-30pm/",
+      "https://www.ticketmaster.co.uk/wicked/event/2026-11-281930",
     ]);
     // The cancelled 7:30 pm on 27 Nov stays in the table, marked, with no ticket buttons.
     expect(r.dates).toContain('<span class="tt">7:30 pm</span><span class="end">cancelled</span>');
     // The dates table: under every bookable time, Ticketmaster and SeatPlan for that performance, in the same
     // colours (27 Nov 2026: tapping a time always went to Ticketmaster).
     const chips = [...r.dates.matchAll(/<a class="chip (tm|sp)" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(m => ({ cls: m[1], u: new URL(m[2].replace(/&amp;/g, "&"), "https://musicaltripplanner.com"), text: m[3] }));
-    expect(chips.map(c => c.text)).toEqual(["Ticketmaster", "SeatPlan", "Ticketmaster", "SeatPlan", "Ticketmaster", "SeatPlan"]);
-    expect(chips.map(c => c.cls)).toEqual(["tm", "sp", "tm", "sp", "tm", "sp"]);
+    expect(chips.map(c => c.text)).toEqual(["SeatPlan", "Ticketmaster", "SeatPlan", "Ticketmaster", "SeatPlan", "Ticketmaster"]);
+    expect(chips.map(c => c.cls)).toEqual(["sp", "tm", "sp", "tm", "sp", "tm"]);
     for (const c of chips) {
       expect(c.u.pathname).toBe("/go");
       expect(c.u.searchParams.get("subId1")).toBe("show-wicked");

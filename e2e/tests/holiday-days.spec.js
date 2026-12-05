@@ -50,6 +50,9 @@ test.describe("Christmas & New Year day pages", () => {
     expect(sp.map(u => u.pathname)).toEqual(["/go", "/go"]);
     expect(sp.map(u => u.searchParams.get("u"))).toEqual(["https://seatplan.com/london/wicked-tickets/tickets/26-dec-2026/2-30pm/", "https://seatplan.com/london/wicked-tickets/tickets/26-dec-2026/7-30pm/"]);
     expect(sp.map(u => u.searchParams.get("subId1"))).toEqual(["holiday-wicked", "holiday-wicked"]);
+    // SeatPlan before Ticketmaster in every seller pair (Yuval, 5 Dec 2026).
+    expect(r.boxing).toMatch(/<span class="sellers"><a class="chip sp"[^>]*>SeatPlan<\/a><a class="chip tm"/);
+    expect(r.boxing).not.toMatch(/<a class="chip tm"[^>]*>Ticketmaster<\/a><a class="chip sp"/);
     // Ticketmaster: filled in by the page from /api/tm-link (src=holiday), hidden until then.
     expect((r.boxing.match(/<a class="chip tm" hidden data-tm="[^"]+" data-date="\d{4}-\d\d-\d\d" data-time="\d\d:\d\d"/g) || []).length).toBe(4);
     expect(r.boxing).toContain("/api/tm-link?city=london&src=holiday&date='+a.getAttribute('data-date')");
