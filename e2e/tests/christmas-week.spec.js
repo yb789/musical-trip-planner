@@ -76,6 +76,44 @@ test.describe("Christmas week pages", () => {
     expect(r.city).toContain('href="/london/christmas-week/">Christmas week, day by day</a>');
   });
 
+  test("Ticketmaster links are asked for only for the day a visitor opens", async ({ page }) => {
+    // Live site, 5 Dec 2026 (right after PR #137): the page asked /api/tm-link for every one of its
+    // ~540 performances as soon as it opened: slow, and a server call each (Vercel CPU paused the
+    // site on 4 Dec). Now only the performances of a day the visitor opens are looked up, once.
+    test.skip(!LOCAL, CODE_ONLY);
+    const html = inSite(`import { renderChristmasWeek } from "./lib/site-pages.js";
+      const now = new Date("2026-12-05T10:00:00Z");
+      const w1 = { start: "2026-12-21", end: "2026-12-27", refreshedAt: "2026-12-05T03:00:00Z", shows: [],
+        schedule: { "2026-12-21": [["Wicked", "19:30"], ["Hamilton", "19:30"]], "2026-12-22": [["Wicked", "14:30"], ["Wicked", "19:30"]] } };
+      console.log(JSON.stringify(renderChristmasWeek("london", [w1, null], { now })));`);
+    const asked = [];
+    await page.route("**/api/tm-link**", r => { asked.push(new URL(r.request().url()).searchParams.get("date")); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: "/go?u=https%3A%2F%2Fwww.ticketmaster.co.uk%2Fx&subId1=holiday-wicked" }) }); });
+    await page.route("https://musicaltripplanner.test/**", r => {
+      const u = new URL(r.request().url());
+      if (u.pathname.startsWith("/api/tm-link")) return r.fallback();
+      if (u.pathname === "/london/christmas-week/") return r.fulfill({ status: 200, contentType: "text/html", body: html });
+      return r.fulfill({ status: 204, body: "" });
+    });
+    await page.goto("https://musicaltripplanner.test/london/christmas-week/");
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual([]);
+    // Open Tuesday 22 December: its two performances are looked up, and their buttons appear.
+    await page.locator("#d-2026-12-22 > summary").click();
+    await expect(page.locator("#d-2026-12-22 a.chip.tm:not([hidden])")).toHaveCount(2);
+    expect(asked).toEqual(["2026-12-22", "2026-12-22"]);
+    await expect(page.locator("#d-2026-12-21 a.chip.tm[hidden]")).toHaveCount(2);
+    // Tapping a day's count in the "Day by day" table opens that day (and looks up its links).
+    await page.locator('a[href="#d-2026-12-21"]').click();
+    await expect(page.locator("#d-2026-12-21")).toHaveAttribute("open", "");
+    await expect(page.locator("#d-2026-12-21 a.chip.tm:not([hidden])")).toHaveCount(2);
+    expect(asked).toHaveLength(4);
+    // Closing and opening a day again doesn't ask again.
+    await page.locator("#d-2026-12-22 > summary").click();
+    await page.locator("#d-2026-12-22 > summary").click();
+    await page.waitForLoadState("networkidle");
+    expect(asked).toHaveLength(4);
+  });
+
   test("the live pages load and their ticket buttons go through /go", async ({ page }) => {
     test.skip(LOCAL, "the Christmas week pages read the live schedule");
     for (const city of ["london", "new-york"]) {
@@ -84,15 +122,22 @@ test.describe("Christmas week pages", () => {
       await expect(page.locator("h1")).toContainText(city === "london" ? "West End shows over Christmas" : "Broadway shows over Christmas");
       await expect(page.locator(`.hdnav a[aria-current="page"][href="/${city}/christmas-week/"]`)).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `/${city}/christmas-week/ is wider than the screen`).toBe(true);
-      for (const a of await page.locator("a.chip.sp").all()) {
-        const u = new URL(await a.getAttribute("href"), page.url());
+      // The page has hundreds of performances: read all SeatPlan links in one go.
+      const sp = await page.locator("a.chip.sp").evaluateAll(l => l.map(a => a.getAttribute("href")));
+      for (const h of sp) {
+        const u = new URL(h, page.url());
         expect(u.pathname).toBe("/go");
         expect(u.searchParams.get("subId1")).toMatch(/^holiday-[a-z0-9-]+$/);
       }
-      // A Ticketmaster button with no link must not be on screen.
-      await page.waitForLoadState("networkidle").catch(() => {});
-      for (const a of await page.locator("a.chip.tm").all()) {
-        if (await a.isVisible()) expect(await a.getAttribute("href"), `/${city}/christmas-week/: a Ticketmaster button with no link is visible`).toBeTruthy();
+      // Open the first day: its Ticketmaster buttons get links (through /go) or stay hidden; none is visible without a link.
+      const first = page.locator("details[id^='d-'] > summary").first();
+      if (await first.count()) {
+        await first.click();
+        await page.waitForLoadState("networkidle").catch(() => {});
+        const bad = await page.locator("details[open] a.chip.tm").evaluateAll(l => l.filter(a => a.offsetParent !== null && !a.getAttribute("href")).length);
+        expect(bad, `/${city}/christmas-week/: a Ticketmaster button with no link is visible`).toBe(0);
+        const tm = await page.locator("details[open] a.chip.tm:not([hidden])").evaluateAll(l => l.map(a => a.getAttribute("href")));
+        for (const h of tm) expect(h).toMatch(/^\/go\?u=https%3A%2F%2F[^&]+&subId1=holiday-[a-z0-9-]+$/);
       }
     }
   });
