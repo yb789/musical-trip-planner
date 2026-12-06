@@ -123,6 +123,37 @@ test.describe("utm_source in the visitor counter", () => {
     expect(r.empty).toBe("");
   });
 
+  test("the daily email counts ticket clicks by where the visitor came from", () => {
+    // Yuval, 6 Dec 2026: judge each post, pin and group by the ticket clicks it brought. A click is
+    // credited to the first source that visitor's page views carried that day (events.js
+    // goClicksBySourceSql; the query itself was checked on a real Postgres when it was written).
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { goClicksBySourceSql } from "./lib/events.js"; import { yesterdayLines, summaryLines } from "./lib/daily-report.js";
+      let text = "", vals = [];
+      goClicksBySourceSql((strings, ...v) => { text = strings.join("?"); vals = v; return Promise.resolve([]); }, "2026-11-06T00:00:00Z");
+      const day = "2026-12-05";
+      const byVisitorSource = [
+        { day, ref: "utm-fb-xmas-1", n: 3, visitors: 2 }, { day, ref: "google.com", n: 2, visitors: 2 }, { day, ref: "", n: 4, visitors: 3 },
+        { day, ref: "facebook.com", n: 1, visitors: 1 }, { day: "2026-12-04", ref: "utm-pin-wicked", n: 5, visitors: 1 }];
+      const site = { recent: { referrers: [], goShows: [], events: [{ day, event: "pageview", n: 30, visitors: 12 }] },
+        goClicks: { bySource: [], byShow: [], byVisitorSource } };
+      const r = { date: "2026-12-06T04:00:00Z", site };
+      console.log(JSON.stringify({ text, vals, y: yesterdayLines(r), s: summaryLines(r),
+        quiet: yesterdayLines({ date: r.date, site: { recent: site.recent, goClicks: { bySource: [], byShow: [] } } }) }));`);
+    // The query: people's clicks only, joined to the same visitor's page views of that day, first source first.
+    expect(r.text).toContain("WHERE g.event = 'go_click'");
+    expect(r.text).toContain("LEFT JOIN src s ON s.day_hash = g.day_hash");
+    expect(r.text).toContain("SELECT DISTINCT ON (day_hash) day_hash, ref FROM events");
+    expect(r.text).toContain("ORDER BY day_hash, created_at");
+    expect(r.vals).toEqual(["2026-11-06T00:00:00Z", "2026-11-06T00:00:00Z"]);
+    // Yesterday: biggest first, our own links by their tracking name, no source = direct.
+    expect(r.y).toContain("Ticket clicks by where the visitor came from: Direct / app (no source) 4 · Our link: fb-xmas-1 3 · Google 2 · Facebook 1.");
+    // The last 30 days: every day added up.
+    expect(r.s).toContain("Ticket clicks by where the visitor came from: Our link: pin-wicked 5 · Direct / app (no source) 4 · Our link: fb-xmas-1 3 · Google 2 · Facebook 1.");
+    // No clicks: no line.
+    expect(r.quiet.join(" ")).not.toMatch(/where the visitor came from/);
+  });
+
   test("a page opened with ?utm_source=… sends the name with its page view", async ({ page }) => {
     // Catch the counter's beacons in the page instead of sending them: nothing reaches the stats.
     await page.addInitScript(() => {
