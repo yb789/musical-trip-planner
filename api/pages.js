@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -98,6 +98,19 @@ export default async function handler(req, res) {
         catch (err) { console.error("monday schedule failed", city, m, err?.message || err); return null; }
       }));
       html = renderMondays(city, weeks, { now });
+      cache = weeks.some(Boolean) ? "public, max-age=300, s-maxage=43200, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
+    }
+    // /new-york/sunday-evening/: the Broadway shows that play on the next four Sunday evenings. A
+    // Sunday is the last day of its stored week, so each is read from the week that starts the Monday before.
+    else if (type === "show" && SUNDAY_EVENING_CITIES.includes(city) && slug === SUNDAY_EVENING_SLUG) {
+      const now = new Date();
+      const weeks = await Promise.all(nextSundays(now).map(async s => {
+        const start = mondayOf(s);
+        if ((Date.parse(start + "T12:00:00Z") - now.getTime()) / 86400000 > 56) return null;
+        try { return await cachedSchedule(city, new Date(start + "T12:00:00Z")); }
+        catch (err) { console.error("sunday schedule failed", city, s, err?.message || err); return null; }
+      }));
+      html = renderSundayEvenings(city, weeks, { now });
       cache = weeks.some(Boolean) ? "public, max-age=300, s-maxage=43200, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
     }
     else if (type === "show" && CITIES[city] && slug === CHRISTMAS_WEEK_SLUG) {
