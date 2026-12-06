@@ -1,6 +1,8 @@
 // Holiday weeks of the matinee pages (Thanksgiving, Christmas, New Year) and the utm_source of our
 // own links in the visitor counter.
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, apiGet, LOCAL } from "./fixtures.js";
@@ -152,6 +154,44 @@ test.describe("utm_source in the visitor counter", () => {
     expect(r.s).toContain("Ticket clicks by where the visitor came from: Our link: pin-wicked 5 · Direct / app (no source) 4 · Our link: fb-xmas-1 3 · Google 2 · Facebook 1.");
     // No clicks: no line.
     expect(r.quiet.join(" ")).not.toMatch(/where the visitor came from/);
+  });
+
+  test("the dashboard's data script lists ticket clicks by source, named as in the email", () => {
+    // Yuval, 6 Dec 2026: show on the dashboard which posts, pins and groups brought ticket clicks.
+    // scripts/dashboard_data.py turns the report's goClicks.byVisitorSource into go_by_source.json,
+    // and must name each source exactly as the daily email does (sourceName in lib/daily-report.js).
+    test.skip(!LOCAL, CODE_ONLY);
+    const refs = ["", "utm-fb-xmas-1", "google.com", "www.google.co.uk", "com.google.android.gm", "facebook.com", "m.facebook.com",
+      "com.instagram.android", "reddit.com", "t.co", "chatgpt.com", "www.timeout.com", "utm-pinterest-1209-wicked"];
+    const js = inSite(`import { sourceName } from "./lib/daily-report.js";
+      console.log(JSON.stringify(${JSON.stringify(refs)}.map(sourceName)));`);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mtp-dash-"));
+    const day = "2026-12-06", before = "2026-12-05";
+    const report = { kind: "mtp-daily", date: "2026-12-07T04:00:00Z", site: { goClicks: { bySource: [], byShow: [], byVisitorSource: [
+      ...refs.map((ref, i) => ({ day: before, ref, n: i + 1, visitors: 1 })),
+      { day, ref: "utm-fb-xmas-1", n: 3, visitors: 2 }, { day, ref: "www.google.com", n: 2, visitors: 2 },
+      { day, ref: "www.timeout.com", n: 0, visitors: 0 }] } } };
+    fs.writeFileSync(path.join(dir, "report.json"), JSON.stringify(report));
+    execFileSync("python3", ["-I", path.join(ROOT, "scripts", "dashboard_data.py"), path.join(dir, "report.json"), path.join(dir, "out")], { stdio: ["ignore", "pipe", "pipe"] });
+    const rows = JSON.parse(fs.readFileSync(path.join(dir, "out", "go_by_source.json"), "utf8"));
+    const py = execFileSync("python3", ["-I", "-B", "-c",
+      "import json,sys; sys.path.insert(0, sys.argv[1]); import dashboard_data as d; print(json.dumps([d.source_name(r) for r in json.loads(sys.argv[2])]))",
+      path.join(ROOT, "scripts"), JSON.stringify(refs)], { encoding: "utf8" });
+    // Same names as the email, for every kind of source.
+    expect(JSON.parse(py)).toEqual(js);
+    // Google rows from three addresses add up under one name; yesterday (6 Dec) counted apart.
+    const google = rows.find(r => r.source === "Google");
+    expect(google).toEqual({ source: "Google", clicks_30d: 3 + 4 + 5 + 2, people_30d: 1 + 1 + 1 + 2, clicks_yesterday: 2 });
+    expect(rows.find(r => r.source === "Our link: fb-xmas-1")).toEqual({ source: "Our link: fb-xmas-1", clicks_30d: 2 + 3, people_30d: 1 + 2, clicks_yesterday: 3 });
+    expect(rows.find(r => r.source === "Direct / app (no source)").clicks_30d).toBe(1);
+    // Biggest first, and no row for a source without clicks.
+    expect(rows[0].source).toBe("Google");
+    for (let i = 1; i < rows.length; i++) expect(rows[i - 1].clicks_30d).toBeGreaterThanOrEqual(rows[i].clicks_30d);
+    expect(rows.every(r => r.clicks_30d > 0)).toBe(true);
+    // An older report without the field gives an empty list, not an error.
+    fs.writeFileSync(path.join(dir, "old.json"), JSON.stringify({ kind: "mtp-daily", date: "2026-12-05T04:00:00Z", site: { goClicks: { bySource: [], byShow: [] } } }));
+    execFileSync("python3", ["-I", path.join(ROOT, "scripts", "dashboard_data.py"), path.join(dir, "old.json"), path.join(dir, "old")], { stdio: ["ignore", "pipe", "pipe"] });
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "old", "go_by_source.json"), "utf8"))).toEqual([]);
   });
 
   test("a page opened with ?utm_source=… sends the name with its page view", async ({ page }) => {

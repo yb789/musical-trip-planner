@@ -8,13 +8,14 @@ Usage:
     python3 scripts/dashboard_data.py REPORT OUT_DIR
 
 REPORT is either that JSON or the whole email text (the markers are found automatically).
-Writes one JSON file per dashboard dataset into OUT_DIR (an array of row objects each) and prints
+Writes one JSON file per dashboard dataset (16, among them go_by_source: ticket clicks by where the
+visitor came from) into OUT_DIR (an array of row objects each) and prints
 their names. Only the Python standard library is used.
 """
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 COUNTRIES = {
@@ -85,6 +86,56 @@ def load(path):
         sys.exit("No MTP-DATA-BEGIN ... MTP-DATA-END block found")
     return json.loads(m.group(1))
 
+# The same names as sourceName() in lib/daily-report.js, so the dashboard and the daily email agree
+# (e2e/tests/holiday-utm.spec.js checks that they do).
+SOURCES = [
+    (r"(^|\.)reddit\.com$|^com\.reddit\.|^redd\.it$", "Reddit"),
+    (r"^news\.ycombinator\.com$", "Hacker News"),
+    (r"(^|\.)google\.[a-z.]+$|^com\.google\.", "Google"),
+    (r"(^|\.)bing\.com$", "Bing"),
+    (r"(^|\.)duckduckgo\.com$", "DuckDuckGo"),
+    (r"(^|\.)facebook\.com$|^com\.facebook\.", "Facebook"),
+    (r"(^|\.)instagram\.com$|^com\.instagram\.", "Instagram"),
+    (r"^t\.co$|(^|\.)twitter\.com$|(^|\.)x\.com$", "X / Twitter"),
+    (r"(^|\.)linkedin\.com$|^lnkd\.in$", "LinkedIn"),
+    (r"(^|\.)whatsapp\.(com|net)$", "WhatsApp"),
+    (r"(^|\.)chatgpt\.com$|(^|\.)openai\.com$", "ChatGPT"),
+    (r"(^|\.)perplexity\.ai$", "Perplexity"),
+    (r"(^|\.)claude\.ai$", "Claude"),
+]
+
+
+def source_name(ref):
+    h = str(ref or "").lower()
+    if not h:
+        return "Direct / app (no source)"
+    for pattern, name in SOURCES:
+        if re.search(pattern, h):
+            return name
+    if h.startswith("utm-"):
+        return "Our link: " + h[4:]
+    return re.sub(r"^www\.", "", h)
+
+
+def go_by_source(rows, report_date):
+    """Ticket clicks by where the visitor came from (goClicks.byVisitorSource, PR #144): one row per
+    source, biggest first, with the last 30 days and the report's yesterday."""
+    yesterday = ""
+    try:
+        yesterday = (datetime.fromisoformat(str(report_date).replace("Z", "+00:00")) - timedelta(days=1)).strftime("%Y-%m-%d")
+    except ValueError:
+        pass
+    sums = {}
+    for g in rows:
+        name = source_name(g.get("ref"))
+        o = sums.setdefault(name, {"source": name, "clicks_30d": 0, "people_30d": 0, "clicks_yesterday": 0})
+        n = int(num(g.get("n")))
+        o["clicks_30d"] += n
+        o["people_30d"] += int(num(g.get("visitors")))
+        if g.get("day") == yesterday:
+            o["clicks_yesterday"] += n
+    return sorted((o for o in sums.values() if o["clicks_30d"] > 0), key=lambda o: (-o["clicks_30d"], o["source"]))
+
 
 def build(r):
     site, impact, gsc = r.get("site") or {}, r.get("impact") or {}, r.get("gsc") or {}
@@ -105,6 +156,7 @@ def build(r):
         key = {"seatplan": "SeatPlan", "ticketmaster": "Ticketmaster"}.get(g.get("seller"), g.get("seller") or "?")
         (people if g["event"] == "go_click" else bots)[key] = (people if g["event"] == "go_click" else bots).get(key, 0) + g["n"]
     out["go_clicks"] = [{"seller": s, "people": people.get(s, 0), "bots": bots.get(s, 0)} for s in sorted(set(people) | set(bots))]
+    out["go_by_source"] = go_by_source((site.get("goClicks") or {}).get("byVisitorSource", []), r.get("date", ""))
     out["go_shows"] = [{"source": s["show"] or "(none)", "clicks": s["n"]} for s in (site.get("goClicks") or {}).get("byShow", [])]
 
     out["gsc_daily"] = [{"day": d["date"], "impressions": d["impressions"], "clicks": d["clicks"], "position": round(d["position"], 1)}
