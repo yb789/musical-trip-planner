@@ -118,6 +118,21 @@ test.describe("Christmas & New Year day pages", () => {
     await expect(page.locator("a.chip.sp")).toBeVisible();
   });
 
+  test("a show with two labels still fits a phone screen", async ({ page }) => {
+    // Live site, 6 Dec 2026: /new-york/new-years-eve/ was wider than an iPhone screen. Masquerade
+    // (Spectacular, Off-Broadway) had its name and both labels with no space between them, so
+    // Safari could not wrap that line. Rendered here from the site's code at phone size.
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { renderHolidayDay } from "./lib/site-pages.js";
+      const now = new Date("2026-12-06T10:00:00Z");
+      const data = { start: "2026-12-28", end: "2027-01-03", refreshedAt: "2026-12-06T03:00:00Z", shows: [],
+        schedule: { "2026-12-31": [["Masquerade", "13:00"], ["Masquerade", "13:15"], ["Masquerade", "19:00"], ["Hamilton", "14:00"], ["Hamilton", "20:00"]] } };
+      console.log(JSON.stringify({ html: renderHolidayDay("new-york", "new-years-eve", data, { now }) }));`);
+    expect(r.html).toMatch(/Masquerade<\/a> <span class="tag">Spectacular<\/span> <span class="tag">Off-Broadway<\/span>/);
+    await page.setContent(r.html);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "the page is wider than the screen").toBe(true);
+  });
+
   test("the live pages load, link each other and their ticket buttons reach the sellers", async ({ page, context }) => {
     test.skip(LOCAL, "the day pages read the live schedule");
     for (const [city, days] of [["london", LONDON], ["new-york", NEW_YORK]]) {
