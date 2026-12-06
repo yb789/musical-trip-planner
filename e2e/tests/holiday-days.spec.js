@@ -125,8 +125,9 @@ test.describe("Christmas & New Year day pages", () => {
         const res = await page.goto(`/${city}/${day}/`);
         expect(res.status(), `/${city}/${day}/`).toBe(200);
         await expect(page.locator("h1")).toContainText(city === "london" ? "West End shows on" : "Broadway shows on");
-        // The day links: one per holiday of that city, the current one marked.
-        await expect(page.locator(".hdnav a[href$='/']")).toHaveCount(days.length);
+        // The day links: the whole fortnight (5 Dec 2026) and one per holiday of that city, the current one marked.
+        await expect(page.locator(".hdnav a[href$='/']")).toHaveCount(days.length + 1);
+        await expect(page.locator(`.hdnav a[href="/${city}/christmas-week/"]`)).toHaveCount(1);
         await expect(page.locator(`.hdnav a[aria-current="page"][href="/${city}/${day}/"]`)).toHaveCount(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `/${city}/${day}/ is wider than the screen`).toBe(true);
         for (const a of await page.locator("a.chip.sp").all()) {
