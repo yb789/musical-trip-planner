@@ -85,7 +85,14 @@ export default async function handler(req, res) {
       }
     }
     // /london/running-times/ and /new-york/running-times/: every show's running time, from the show guide.
-    else if (type === "show" && CITIES[city] && slug === RUNNING_TIMES_SLUG) html = renderRunningTimes(city);
+    // Since 7 Dec 2026 the table also has each show's start times, from this week's stored schedule
+    // (Phrase Scout: "what time do Broadway shows start"); if it can't be read the page has no start column.
+    else if (type === "show" && CITIES[city] && slug === RUNNING_TIMES_SLUG) {
+      let week = null;
+      try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("running times schedule failed", city, err?.message || err); }
+      html = renderRunningTimes(city, { week });
+      cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
+    }
     // /london/closing-soon/ and /new-york/closing-soon/: shows with an announced last performance soon.
     else if (type === "show" && CITIES[city] && slug === CLOSING_SOON_SLUG) html = renderClosingSoon(city);
     // /new-york/monday/: the Broadway shows that play on the next four Mondays, from the stored
