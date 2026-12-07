@@ -13,11 +13,28 @@
       "until": "2026-12-31"
     },
     "Caissie Levy",
-    "West End Musical Christmas (2026)"
+    "West End Musical Christmas (2026)",
+    "John Cameron Mitchell: Hedwig 25th Anniversary Movie Tour",
+    "SIX OUTDOOR: Royal Homecoming Tour",
+    "Shen Yun",
+    "Fascinating Aida: Bawdacious!",
+    {
+      "name": "Jack and The Beanstalk",
+      "until": "2027-01-10"
+    },
+    {
+      "name": "Peter Pan",
+      "until": "2027-01-04"
+    },
+    {
+      "name": "Matthew Bourne's Cinderella",
+      "until": "2027-01-18"
+    }
   ],
   "broadway": [
     "Billy Crystal: 860",
     "Christmas Spectacular Starring The Radio City Rockettes",
-    "It's a Wonderful Life"
+    "It's a Wonderful Life",
+    "The Grand Delusion"
   ]
 }
