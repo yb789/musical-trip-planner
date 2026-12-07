@@ -52,7 +52,15 @@ for (const city of CITIES) {
     await expect(venue).toBeVisible();
     expect(await kept(venue), "theatre name in the list").toBe(true);
     // The button next to it is interface text and must still translate.
-    const pick = page.locator("button.pick:not([disabled])").filter({ hasText: "Choose" }).first();
+    // A show SeatPlan sells, so the checklist below has a seller button without a Ticketmaster
+    // lookup (7 Dec 2026: the first West End show was one only its own site sells, and the
+    // Ticketmaster lookups were refused with "429").
+    const chooses = page.locator("button.pick:not([disabled])").filter({ hasText: "Choose" });
+    const names = await chooses.evaluateAll(bs => bs.map(b => b.dataset.name));
+    const sold = await page.evaluate(list => list.map(n => {
+      try { return typeof ticketLinkFor === "function" && !!ticketLinkFor({ name: n }); } catch (e) { return false; }
+    }), names);
+    const pick = chooses.nth(Math.max(0, sold.indexOf(true)));
     expect(await translated(pick), "the Choose button").toBe(true);
     const name = await pick.getAttribute("data-name");
     await pick.click();
