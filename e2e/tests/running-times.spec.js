@@ -53,6 +53,38 @@ test.describe("running-time pages", () => {
     expect(r.none).toBeNull();
   });
 
+  // 7 Dec 2026 (Phrase Scout's third idea): a "Starts at" column and start-time answers, from the
+  // week's stored schedule; without a schedule the page is unchanged.
+  test("start times from the week's schedule: column and quick answers", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { renderRunningTimes, weekStarts } from "./lib/site-pages.js";
+      const now = Date.parse("2026-12-07T12:00:00Z");
+      const week = { start: "2026-12-07", end: "2026-12-13", shows: [], schedule: {
+        "2026-12-08": [["Wicked", "19:00"], ["Hamilton", "19:00"], ["Chicago", "20:00"], ["The Lion King", "19:00"]],
+        "2026-12-09": [["Wicked", "14:00"], ["Wicked", "19:30"], ["Hamilton", "19:00"], ["Chicago", "20:00"], ["The Lion King", "19:00"]],
+        "2026-12-10": [["Wicked", "19:00"], ["Hamilton", "19:00"], ["Chicago", "20:00"], ["Not A Real Show", "20:00"]]
+      } };
+      console.log(JSON.stringify({ starts: weekStarts("new-york", week), page: renderRunningTimes("new-york", { now, week }), plain: renderRunningTimes("new-york", { now }) }));`);
+    // Most frequent evening start per show (Wicked: 19:00 twice, 19:30 once); matinees apart; unknown names left out.
+    expect(r.starts.wicked).toEqual({ eve: "19:00", eveAll: ["19:00", "19:30"], mat: ["14:00"] });
+    expect(r.starts.chicago).toEqual({ eve: "20:00", eveAll: ["20:00"], mat: [] });
+    expect(Object.keys(r.starts)).not.toContain("not-a-real-show");
+    const table = (r.page.split("Running times, shortest first, with start times")[1] || "").split("</table>")[0];
+    expect(table).toContain("<th>Starts at</th>");
+    expect(table).toMatch(/\/new-york\/wicked\/[^]*?<td>Evenings 7:00 pm or 7:30 pm · Matinees 2:00 pm<\/td>/);
+    expect(table).toMatch(/\/new-york\/chicago\/[^]*?<td>Evenings 8:00 pm<\/td>/);
+    expect(table).toContain("not playing this week");
+    // Quick answers: the usual start, and which shows start at the other times.
+    expect(r.page).toContain("What time do Broadway shows start?");
+    expect(r.page).toContain("Most Broadway evening performances start at 7:00 pm: 3 of the 4 shows playing in the week of 7 December.");
+    expect(r.page).toContain("Which Broadway shows start at 8 pm?");
+    expect(r.page).toContain("Chicago starts its evening performance at 8:00 pm");
+    expect(r.page).toContain("Most evening shows start at <b>7:00 pm</b>; most matinees at <b>2:00 pm</b>.");
+    // Without a schedule: no column, no start answers.
+    expect(r.plain).not.toContain("Starts at");
+    expect(r.plain).not.toContain("What time do Broadway shows start?");
+  });
+
   for (const [c, area] of [["london", "West End"], ["new-york", "Broadway"]]) {
     test(`${area} page opens and links show pages`, async ({ page, request }) => {
       const res = await page.goto(`/${c}/running-times/`);
