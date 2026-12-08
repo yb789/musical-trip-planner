@@ -148,7 +148,7 @@ test.describe("show facts (audit of 17 Nov 2026)", () => {
       ["rent", { bookingUntil: "2027-05-29" }],
       ["come-alive", { bookingUntil: "2027-08-29" }],
       ["high-school-musical", { runtime: "2h 20m, 1 interval" }],
-      // stranger-things-the-first-shadow's date was corrected again on 5 Dec 2026: see the test below.
+      // stranger-things-the-first-shadow's date was corrected again on 5 and 8 Dec 2026: see the test below.
       ["the-hunger-games-on-stage", { bookingUntil: "2027-02-14", runtime: "2h 30m, 1 interval" }],
       ["the-mousetrap", { bookingUntil: "2027-07-17", runtime: "2h 05m, 1 interval" }],
       ["the-play-that-goes-wrong", { bookingUntil: "2028-01-30" }],
@@ -197,16 +197,20 @@ test.describe("show facts (audit of 17 Nov 2026)", () => {
   }
 
   // Check of 5 Dec 2026 (Audience Researcher's report, confirmed in a chat the same day):
-  // Stranger Things: The First Shadow plays its last West End performance on 27 Dec 2026, not
-  // 23 Dec (London Theatre Direct, BroadwayWorld, WhatsOnStage, 9-10 Jun 2026), so the helper must
-  // not drop it four days early; and Broadway's The Rocky Horror Show was extended to 30 May 2027
-  // (Broadway.com 2 Nov 2026, New York Theatre Guide), not 28 Feb.
-  test("closing dates checked on 5 Dec 2026 are in the guide data", async () => {
+  // Broadway's The Rocky Horror Show was extended to 30 May 2027 (Broadway.com 2 Nov 2026, New York
+  // Theatre Guide), not 28 Feb.
+  // Stranger Things: The First Shadow in the West End: that check moved it to 27 Dec 2026, the date
+  // in the June 2026 closing news. Checked again on 8 Dec 2026 against the pages that sell it: the
+  // show's own UK site ("now booking until 23 December 2026"), ATG ("must end 23 December"; its
+  // calendar ends with two shows on Wed 23 Dec and has none on 24-27 Dec), Official London Theatre,
+  // London Box Office and London Theatre Direct all say 23 Dec. So the last performance is 23 Dec,
+  // and the helper must not offer it on 24-27 Dec.
+  test("closing dates checked on 5 and 8 Dec 2026 are in the guide data", async () => {
     const london = new Map((await readGuide("london")).map(s => [s.id, s]));
     const broadway = new Map((await readGuide("broadway")).map(s => [s.id, s]));
     const st = london.get("stranger-things-the-first-shadow");
-    expect(st.bookingUntil, "London Stranger Things final performance").toBe("2026-12-27");
-    expect(st.dates).toBe("Closes 27 Dec 2026");
+    expect(st.bookingUntil, "London Stranger Things final performance").toBe("2026-12-23");
+    expect(st.dates).toBe("Closes 23 Dec 2026");
     expect(st.limitedRun, "a show with an announced last date counts as closing").toBe(true);
     const rocky = broadway.get("the-rocky-horror-show");
     expect(rocky.bookingUntil, "Broadway Rocky Horror extension").toBe("2027-05-30");
