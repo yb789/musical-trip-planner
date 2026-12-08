@@ -45,5 +45,9 @@ Keep the tests in step with the site:
 - Don't commit changes to the root `package-lock.json` that only come from running `npm install`.
 - Ticket links are built with `goPath()` (server) or `spTracked()` / `/api/tm-link` (browser) and
   always go through `/go`; never write an Impact address directly.
+- When you change a show's entry in `data/shows-*.json` by hand, set its `"changed"` field to that
+  day (`"changed": "2026-12-08"`). The page list for Google (`/sitemap.xml`) gives each show page
+  the later of `changed` and the date in `review`, so Google can tell which pages are new or
+  changed. Show-Data Keeper's `review` date already covers the entries it adds or changes.
 - The live site can usually not be opened from a Claude session's sandbox. The GitHub checks are
   how a session sees the live result.
