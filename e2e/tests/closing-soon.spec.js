@@ -50,10 +50,10 @@ test.describe("closing-soon pages", () => {
       expect(city).toContain(`href="/${c}/closing-soon/"`);
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/closing-soon/</loc>`);
     }
-    // Stranger Things closes 27 Dec in London and 3 Jan on Broadway (checked against the news on
-    // 5 Dec 2026, PR #139); Million Dollar Quartet's last London date in the guide is 6 Dec, the day
+    // Stranger Things closes 23 Dec in London (checked on 8 Dec 2026 against the show's own site and
+    // ATG; the June news said 27 Dec) and 3 Jan on Broadway (checked 5 Dec 2026, PR #139); Million Dollar Quartet's last London date in the guide is 6 Dec, the day
     // after the fixed "today".
-    expect(r.london.rows).toContainEqual({ id: "stranger-things-the-first-shadow", until: "2026-12-27", days: 22 });
+    expect(r.london.rows).toContainEqual({ id: "stranger-things-the-first-shadow", until: "2026-12-23", days: 18 });
     expect(r["new-york"].rows).toContainEqual({ id: "stranger-things-the-first-shadow", until: "2027-01-03", days: 29 });
     expect(r.london.html).toMatch(/million-dollar-quartet\/" translate="no">Million Dollar Quartet<\/a>[\s\S]*?Sun 6 Dec 2026<\/td><td class="nw">tomorrow</);
     // The Lion King's "booking until" is a sales horizon, not a closing: never listed.
