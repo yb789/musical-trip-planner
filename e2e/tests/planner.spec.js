@@ -49,7 +49,14 @@ async function chooseShow(page, slot, avoid = []) {
   const picks = page.locator("#pcList button.pick:not([disabled]):not(.selected)").filter({ visible: true });
   await expect(picks.first()).toBeVisible();
   const names = await picks.evaluateAll(bs => bs.map(b => b.dataset.name));
-  let index = names.findIndex(n => !avoid.includes(n));
+  // Prefer a show SeatPlan sells (its link comes from the schedule, no lookup needed). On 7 Dec 2026
+  // the first West End shows were ones only their own sites sell (Pinocchio at the Globe) while the
+  // Ticketmaster lookups were refused ("429"), so no seller button appeared and the test waited 6 min.
+  const sold = await page.evaluate(list => list.map(n => {
+    try { return typeof ticketLinkFor === "function" && !!ticketLinkFor({ name: n }); } catch (e) { return false; }
+  }), names);
+  let index = names.findIndex((n, i) => sold[i] && !avoid.includes(n));
+  if (index < 0) index = names.findIndex(n => !avoid.includes(n));
   if (index < 0) index = 0;
   await picks.nth(index).click();
   await expect(page.locator("#pcModalTitle")).toBeHidden();
