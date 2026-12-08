@@ -87,6 +87,47 @@ test.describe("Christmas & New Year day pages", () => {
     expect(r.week).toContain('see <a href="/london/christmas-eve/">Christmas Eve</a>, <a href="/london/christmas-day/">Christmas Day</a> and <a href="/london/boxing-day/">Boxing Day</a>');
   });
 
+  // 8 Dec 2026: /new-york/new-years-eve/ listed 4 shows where London's page listed 35, and said
+  // nothing about why, so it looked broken. It was right: almost every Broadway show is dark on
+  // New Year's Eve 2026 (Broadway.com, Ticketmaster and New York Theatre Guide agree). A day with
+  // far fewer shows than the rest of its week now says so plainly and names the busy days.
+  test("a day when most shows are dark says so and names the busy days around it", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { renderHolidayDay } from "./lib/site-pages.js";
+      const now = new Date("2026-12-08T10:00:00Z");
+      const names = Array.from({ length: 12 }, (_, i) => "Test Show Number " + String.fromCharCode(65 + i));
+      const full = t => names.map(n => [n, t]);
+      const week = quiet => ({ start: "2026-12-28", end: "2027-01-03", refreshedAt: "2026-12-08T03:00:00Z", shows: [],
+        schedule: { "2026-12-28": full("19:00").slice(0, 9), "2026-12-29": full("19:00").slice(0, 10), "2026-12-30": [...full("14:00"), ...full("19:00")],
+          "2026-12-31": quiet, "2027-01-01": full("19:00").slice(0, 6), "2027-01-02": [...full("14:00"), ...full("20:00")], "2027-01-03": full("15:00").slice(0, 11) } });
+      console.log(JSON.stringify({
+        quiet: renderHolidayDay("new-york", "new-years-eve", week([[names[0], "13:00"], [names[1], "14:00"], [names[1], "19:00"]]), { now }),
+        busy: renderHolidayDay("new-york", "new-years-eve", week(full("14:00").slice(0, 8)), { now }),
+        london: renderHolidayDay("london", "new-years-eve", week([[names[0], "13:00"]]), { now }),
+        none: renderHolidayDay("new-york", "new-years-eve", week([]), { now })
+      }));`);
+    // 2 of the week's 12 shows play: said in the facts at the top, in the description and as a quick answer.
+    const line = "Most Broadway shows do not play on New Year's Eve 2026: 2 of the 12 shows playing that week have a performance that day.";
+    const where = "Nearly all of them play on Wednesday 30 December (12 shows) and Saturday 2 January (12 shows).";
+    const text = h => h.replace(/&#39;/g, "'");
+    expect(text(r.quiet)).toContain(`<li>${line}</li>`);
+    expect(text(r.quiet)).toContain(`<li>${where}</li>`);
+    expect(text(r.quiet)).toContain("<h3>Do Broadway shows play on New Year's Eve 2026?</h3>");
+    expect(text(r.quiet)).toMatch(/<h3>Do Broadway shows play on New Year's Eve 2026\?<\/h3><p>Only a few\. Most Broadway shows do not play on New Year's Eve 2026: 2 of the 12 shows playing that week have a performance that day\. Nearly all of them play on Wednesday 30 December \(12 shows\) and Saturday 2 January \(12 shows\)\.<\/p>/);
+    expect(text(r.quiet)).toMatch(/<meta name="description" content="2 Broadway shows are listed on New Year's Eve 2026[^"]*Most Broadway shows do not play on New Year's Eve 2026/);
+    // The day's own list is still there, complete.
+    expect(text(r.quiet)).toContain("2 Broadway shows are listed on New Year's Eve 2026 (Thursday 31 December 2026): 2 matinees and 1 evening performance.");
+    // The same rule in London, in its own words.
+    expect(text(r.london)).toContain("<li>Most West End shows do not play on New Year's Eve 2026: 1 of the 12 shows playing that week has a performance that day.</li>");
+    // A day when most shows play (8 of 12) gets no such line; nor does a day with nothing on,
+    // which already has its own answer.
+    for (const h of [r.busy, r.none]) {
+      expect(text(h)).not.toContain("shows do not play on");
+      expect(text(h)).not.toContain("Do Broadway shows play on");
+    }
+    expect(text(r.none)).toContain("No Broadway shows are listed on New Year's Eve 2026");
+  });
+
   test("a Ticketmaster button with no performance stays hidden (no dead buttons)", async ({ page }) => {
     // Bug on the live site (1 Dec 2026): on /london/christmas-eve/ Ticketmaster had nothing for
     // Pinocchio, The Phantom of the Opera and The Lion King, so /api/tm-link gave no link and the
