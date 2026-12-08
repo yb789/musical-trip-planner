@@ -144,6 +144,44 @@ test.describe("Ticketmaster's request limit", () => {
     expect([...asked.values()].filter(n => n > 1).length).toBe(1);
   });
 
+  test("leaving a Christmas day page stops its lookups", async ({ page }) => {
+    // Live site, 8 Dec 2026 (right after PR #151), Safari: the tests opened a Christmas page and moved
+    // on while its lookups were still queued. Each lookup the browser cancelled started the next one
+    // at once, so the whole queue was fired at a page that was already closing, and Safari reported
+    // each as a script error (18 on /london/christmas-week/). A page that is being left must not
+    // start new lookups.
+    test.skip(!LOCAL, CODE_ONLY);
+    const html = inSite(`import { renderHolidayDay } from "./lib/site-pages.js";
+      const now = new Date("2026-12-05T10:00:00Z");
+      const names = ["Wicked", "Hamilton", "The Lion King", "Les Misérables", "The Phantom of the Opera", "Mamma Mia!", "The Book of Mormon", "Matilda The Musical"];
+      const data = { start: "2026-12-21", end: "2026-12-27", refreshedAt: "2026-12-05T03:00:00Z", shows: [],
+        schedule: { "2026-12-26": names.flatMap(n => [[n, "14:30"], [n, "19:30"]]) } };
+      console.log(JSON.stringify(renderHolidayDay("london", "boxing-day", data, { now, spShows: [] })));`);
+    let asked = 0;
+    // Slow answers, so the queue is still long when the visitor leaves.
+    await page.route("**/api/tm-link**", async r => {
+      asked++;
+      await new Promise(done => setTimeout(done, 1500));
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: "" }) }).catch(() => {});
+    });
+    await page.route("https://musicaltripplanner.test/**", r => {
+      const u = new URL(r.request().url());
+      if (u.pathname.startsWith("/api/tm-link")) return r.fallback();
+      if (u.pathname === "/london/boxing-day/") return r.fulfill({ status: 200, contentType: "text/html", body: html });
+      if (u.pathname === "/elsewhere/") return r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Elsewhere</title><h1>Elsewhere</h1>" });
+      return r.fulfill({ status: 204, body: "" });
+    });
+    await page.goto("https://musicaltripplanner.test/london/boxing-day/");
+    expect(await page.locator("a.chip.tm").count()).toBeGreaterThanOrEqual(8);
+    await expect.poll(() => asked).toBe(3);
+    await page.goto("https://musicaltripplanner.test/elsewhere/");
+    await expect(page.locator("h1")).toHaveText("Elsewhere");
+    await page.waitForTimeout(2500);
+    // Only the three that were already out; the rest of the queue was dropped. (The check for script
+    // errors that every test carries covers Safari's complaint.)
+    expect(asked).toBe(3);
+  });
+
   test("the planner asks once more for a refused link, and only once", async ({ page }) => {
     // The planner's own lookup (the chosen show's card, the booking checklist, the exports). The
     // answers are made up here, so nothing is asked of Ticketmaster.
