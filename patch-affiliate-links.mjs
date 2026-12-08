@@ -31,13 +31,15 @@ const SP_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','no
 function spPerformance(url,date,time){const u=String(url||'');if(!/^https:\\/\\/seatplan\\.com\\/(london|new-york)\\/[^/?#]+-tickets\\/?$/i.test(u))return u;const d=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(date||'')),t=/^(\\d{1,2}):(\\d{2})/.exec(String(time||''));if(!d||!t)return u;const m=SP_MONTHS[Number(d[2])-1],h=Number(t[1]);if(!m||h>23)return u;return u.replace(/\\/?$/,'/')+'tickets/'+Number(d[3])+'-'+m+'-'+d[1]+'/'+(h%12||12)+'-'+t[2]+(h<12?'am':'pm')+'/'}
 function spIsoForLabel(label){try{return Object.keys(choices()).find(d=>fmt(d)===label)||''}catch(e){return ''}}
 function spTracked(url,name,src='planner'){if(!/^https:\\/\\/([a-z0-9-]+\\.)*seatplan\\.com\\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);const go='/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'');return src==='export'?GO_SITE+go:go}
-const tmLinks=new Map(),tmPending=new Set();
+const tmLinks=new Map(),tmPending=new Set(),tmRetried=new Set();
 function tmKey(c,d){return [state.city,c.name,d,c.time].join('|')}
 function tmLinkHtml(c,d){
   if(!c||!d)return'';const k=tmKey(c,d);
   if(tmLinks.has(k)){const u=tmLinks.get(k);return u?\`<a class="ticket-link tm-link" target="_blank" rel="noopener sponsored" href="\${esc(u)}">Tickets on Ticketmaster ↗</a>\`:''}
   if(!tmPending.has(k)){tmPending.add(k);const city=state.city;
     fetch('/api/tm-link?'+new URLSearchParams({city,name:c.name,date:d,time:c.time||''})).then(r=>r.ok?r.json():{url:''}).catch(()=>({url:''})).then(j=>{
+      // Ticketmaster refused the lookup ("too many requests"): ask once more a little later.
+      if(j&&j.retry&&!tmRetried.has(k)){tmRetried.add(k);setTimeout(()=>{tmPending.delete(k);tmLinkHtml(c,d)},2500);return}
       const u=String((j&&j.url)||'');tmLinks.set(k,isGoLink(u)?u:'');tmPending.delete(k);
       if(u&&state.city===city&&state.active===d){try{renderDay()}catch(e){}}
     });}

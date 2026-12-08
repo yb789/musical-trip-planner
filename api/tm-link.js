@@ -36,8 +36,13 @@ export default async function handler(req, res) {
   const show = entryForName(citySlug, name);
   if (!show) return send(200, { url: "" }, "public, s-maxage=86400, stale-while-revalidate=86400");
   // UTC window around the local date (a New York 8pm show starts after midnight UTC).
-  const r = await showPerformances(citySlug, show, { start: addDays(date, -1), days: 3 });
-  if (!r.ok) return send(200, { url: "" }, "public, s-maxage=300");
+  // `req.tmOptions` exists only in the tests (a made-up Ticketmaster); a visitor's request can't set it.
+  const r = await showPerformances(citySlug, show, { ...(req.tmOptions || {}), start: addDays(date, -1), days: 3 });
+  // Ticketmaster refused the lookup ("too many requests"): no button for now, but the answer is not
+  // kept (it used to be cached for five minutes, so the next visitors got no button either) and the
+  // page is told to ask once more. Other failures are kept for a minute, not five.
+  if (!r.ok && r.reason === "rate-limited") return send(200, { url: "", retry: true }, "no-store");
+  if (!r.ok) return send(200, { url: "" }, r.reason === "no-key" ? "public, s-maxage=300" : "public, s-maxage=60");
   const p = pickPerformance(r.performances, date, time);
   let url = "";
   if (p) {
