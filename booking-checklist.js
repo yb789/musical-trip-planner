@@ -28,8 +28,16 @@
   // 2026-12-01: the official site (London Box Office, Broadway.com) also goes through /go, so the click is
   // counted like the others; /go sends it on unchanged (no commission). Other addresses stay as they are.
   function officialTracked(url,name,src){if(!/^https:\/\/([a-z0-9-]+\.)*(londonboxoffice\.co\.uk|broadway\.com)\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
+  // 2026-12-09: London Theatre Direct (Impact affiliate, London only) comes first when the guide has its
+  // page for the show (Yuval: it pays the highest commission). It opens the show's page there; the
+  // visitor picks the date. Same /go link and subId as the others.
+  function ltdFor(c){try{if(state.city!=='london')return'';const g=typeof guideFor==='function'?guideFor(c.name):null;const u=g&&!g.closed?String(g.ltd||''):'';return /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(u)?u:''}catch(e){return ''}}
+  function ltdTracked(url,name,src){const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
+  window.mhLtdFor=ltdFor;window.mhLtdTracked=ltdTracked;
   function sellers(c,d,src){
     const out=[];if(!c)return out;
+    const ltd=ltdFor(c);
+    if(ltd)out.push({id:'ltd',name:'London Theatre Direct',cls:'ltd-link',url:ltdTracked(ltd,c.name,src),sponsored:true});
     const sp=typeof ticketLinkFor==='function'?ticketLinkFor(c):'';
     if(sp)out.push({id:'seatplan',name:'SeatPlan',cls:'',url:spTracked(typeof spPerformance==='function'?spPerformance(sp,d,c.time):sp,c.name,src),sponsored:true});
     if(typeof tmLinkHtml==='function')tmLinkHtml(c,d); // starts the Ticketmaster lookup if needed
