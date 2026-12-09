@@ -76,6 +76,7 @@ rep('tooltip venue', `'<div class="tip-venue">🎭 '+esc(venue)+'</div>'`, `'<di
 // ---- Seller buttons: the label translates, the seller's name does not ----
 rep('SeatPlan button', '>Tickets on SeatPlan ↗<', '>Tickets on ' + span('SeatPlan') + ' ↗<');
 rep('Ticketmaster button', '>Tickets on Ticketmaster ↗<', '>Tickets on ' + span('Ticketmaster') + ' ↗<', 2);
+rep('London Theatre Direct button', '>Tickets on London Theatre Direct ↗<', '>Tickets on ' + span('London Theatre Direct') + ' ↗<');
 
 // ---- "Also on today" list (concerts) ----
 rep('also-today title', `<span class="also-main"><b>'+esc(c.name)+'</b>'`, `<span class="also-main"><b${NO}>'+esc(c.name)+'</b>'`);
