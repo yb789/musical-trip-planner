@@ -84,6 +84,9 @@ for (const city of CITIES) {
     const seller = row.locator("button.book-seller").filter({ hasText: /SeatPlan|Ticketmaster/ }).first();
     await expect(seller).toBeVisible();
     await expect(seller.locator("[translate=no]")).toHaveText(/^(SeatPlan|Ticketmaster)$/);
+    // London Theatre Direct (London, first since 9 Dec 2026) is a name too.
+    const ltd = row.locator("button.book-seller[data-seller=ltd]");
+    if (await ltd.count()) await expect(ltd.locator("[translate=no]")).toHaveText("London Theatre Direct");
 
     // "Buy tickets" box: show name kept, "Continue to" translatable, and the link is still a /go link.
     await seller.click();

@@ -86,7 +86,8 @@ for (const city of CITIES) {
       const target = new URL(await found.link.getAttribute("href"), page.url());
       const sellerPage = new URL(target.searchParams.get("u"));
       expect(sellerPage.protocol).toBe("https:");
-      expect(sellerPage.hostname).toMatch(/(^|\.)(ticketmaster\.com|ticketmaster\.co\.uk|seatplan\.com)$/);
+      // London Theatre Direct first for London shows since 9 Dec 2026 (PR #155).
+      expect(sellerPage.hostname).toMatch(/(^|\.)(ticketmaster\.com|ticketmaster\.co\.uk|seatplan\.com|londontheatredirect\.com)$/);
       expect(await found.link.getAttribute("rel")).toContain("nofollow");
       // Click it like a visitor: same tab or a new one, it must end on the seller (the stub).
       const popup = context.waitForEvent("page", { timeout: 15_000 }).catch(() => null);
@@ -308,9 +309,10 @@ test.describe("show page ticket button", () => {
         expect(await tix.count(), `${path}: the box has no ticket button`).toBeGreaterThan(0);
         for (const a of await tix.all()) {
           await expect(a).toHaveAttribute("href", /^\/go\?u=https%3A%2F%2F[^&]+&subId1=top-[a-z0-9-]+$/);
-          // Since 27 Nov 2026 each slot has equal Ticketmaster and SeatPlan buttons; the price is
-          // in the line above them, not on a button.
-          await expect(a).toHaveText(/^(Ticketmaster|SeatPlan) ↗$/);
+          // Since 27 Nov 2026 each slot has equal Ticketmaster and SeatPlan buttons, and since 9 Dec
+          // (PR #155) London Theatre Direct first for London shows; the price is in the line above
+          // them, not on a button.
+          await expect(a).toHaveText(/^(Ticketmaster|SeatPlan|London Theatre Direct) ↗$/);
         }
         // A price in the box is the price of that performance, so it's in the table too.
         if (/from [£$]\d/.test(await box.textContent())) {
