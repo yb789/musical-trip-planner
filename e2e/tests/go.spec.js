@@ -8,6 +8,7 @@ const SELLERS = [
   { name: "Ticketmaster US", page: "https://www.ticketmaster.com/event/Z1r9uZruZqGZ17J_qE", impact: IMPACT["ticketmaster-us"], label: "Ticketmaster" },
   { name: "SeatPlan London", page: "https://www.seatplan.com/london/wicked-tickets/", impact: IMPACT.seatplan, label: "SeatPlan" },
   { name: "SeatPlan New York", page: "https://www.seatplan.com/new-york/wicked-broadway-tickets/", impact: IMPACT.seatplan, label: "SeatPlan" },
+  { name: "London Theatre Direct", page: "https://www.londontheatredirect.com/musical/wicked-tickets", impact: IMPACT.ltd, label: "London Theatre Direct" },
 ];
 // nt=1: not counted in the site's own click numbers.
 const goUrl = (page, sub = "e2e-test") => `/go?u=${encodeURIComponent(page)}&subId1=${sub}&nt=1`;
@@ -138,7 +139,7 @@ for (const official of [
 }
 
 test("links to other sites are refused", async ({ request }) => {
-  for (const bad of ["https://example.com/", "http://www.ticketmaster.co.uk/x", "https://www.ticketmaster.co.uk.example.com/x", "https://seatplan.com.evil.example/", "javascript:alert(1)", ""]) {
+  for (const bad of ["https://example.com/", "http://www.ticketmaster.co.uk/x", "https://www.ticketmaster.co.uk.example.com/x", "https://seatplan.com.evil.example/", "https://www.londontheatredirect.com.evil.example/musical/x", "javascript:alert(1)", ""]) {
     const res = await apiGet(request, `/go?u=${encodeURIComponent(bad)}&nt=1`, { maxRedirects: 0, headers: { "user-agent": BROWSER_UA, "sec-fetch-user": "?1" } });
     expect(res.status(), `/go must refuse ${bad || "(empty)"}`).toBe(400);
     expect(res.headers()["location"]).toBeUndefined();

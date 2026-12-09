@@ -9,10 +9,11 @@ const guide = {
   london: JSON.parse(fs.readFileSync('data/shows-london.json', 'utf8')),
   broadway: JSON.parse(fs.readFileSync('data/shows-broadway.json', 'utf8'))
 };
-// Keep only what the page needs, and make the JSON safe inside a <script> tag.
+// Keep only what the page needs, and make the JSON safe inside a <script> tag. ltd = the show's London
+// Theatre Direct page (9 Dec 2026), which the planner's Buy tickets box offers first in London.
 const slim = Object.fromEntries(Object.entries(guide).map(([city, d]) => [city, {
-  shows: d.shows.map(({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, kind, offBroadway, offWestEnd, tickets, parts, partsNote, venueBox, closed }) =>
-    ({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, ...(kind ? { kind } : {}), ...(offBroadway ? { offBroadway: true } : {}), ...(offWestEnd ? { offWestEnd: true } : {}), ...(tickets ? { tickets } : {}), ...(parts ? { parts, partsNote } : {}), ...(venueBox ? { venueBox } : {}), ...(closed ? { closed: true } : {}) }))
+  shows: d.shows.map(({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, kind, offBroadway, offWestEnd, tickets, parts, partsNote, venueBox, closed, ltd }) =>
+    ({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, ...(kind ? { kind } : {}), ...(offBroadway ? { offBroadway: true } : {}), ...(offWestEnd ? { offWestEnd: true } : {}), ...(tickets ? { tickets } : {}), ...(parts ? { parts, partsNote } : {}), ...(venueBox ? { venueBox } : {}), ...(closed ? { closed: true } : {}), ...(ltd ? { ltd } : {}) }))
 }]));
 const data = JSON.stringify(slim).replace(/</g, '\\u003c');
 

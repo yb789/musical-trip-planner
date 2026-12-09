@@ -1,0 +1,82 @@
+// London Theatre Direct (Impact affiliate, approved 9 Dec 2026, London only). Yuval, 9 Dec 2026: it
+// comes first among London sellers because it pays the highest commission. The guide keeps one page
+// there per London show (the "ltd" field of data/shows-london.json); every button goes through /go.
+// /go itself is covered in go.spec.js, the show-page box in show-ticket-box.spec.js, the Christmas pages
+// in holiday-days.spec.js and christmas-week.spec.js, and the planner's Buy tickets box in planner.spec.js.
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { test, expect, LOCAL } from "./fixtures.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+const CODE_ONLY = "checks the site's code; runs with the local copy, where the site's packages are installed";
+const LTD_PAGE = /^https:\/\/www\.londontheatredirect\.com\/(musical|play|pantomime)\/[a-z0-9-]+$/;
+
+test("every London Theatre Direct link in the guide is one of its show pages, and only in London", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const london = JSON.parse(fs.readFileSync(path.join(ROOT, "data/shows-london.json"), "utf8")).shows;
+  const ny = JSON.parse(fs.readFileSync(path.join(ROOT, "data/shows-broadway.json"), "utf8")).shows;
+  const withLtd = london.filter(s => s.ltd);
+  expect(withLtd.length).toBeGreaterThan(30);
+  for (const s of withLtd) expect(s.ltd, s.id).toMatch(LTD_PAGE);
+  // One page per show: two shows never share a London Theatre Direct page.
+  expect(new Set(withLtd.map(s => s.ltd)).size).toBe(withLtd.length);
+  expect(ny.filter(s => s.ltd)).toEqual([]);
+});
+
+test("London Theatre Direct links are tracked through Impact, first on London show pages, never on Broadway", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const r = inSite(`import { renderShow, ltdPage, sellerOf, affiliateUrl, goPath } from "./lib/site-pages.js";
+    import { resolve, continuePage } from "./lib/go.js";
+    process.env.TICKETMASTER_API_KEY = "test";
+    const now = Date.parse("2026-12-09T10:00:00Z");
+    const ev = (name, date, time) => ({ name, url: "https://www.ticketmaster.co.uk/x/event/" + date + time.replace(":", ""),
+      dates: { start: { localDate: date, localTime: time + ":00", dateTime: date + "T" + time + ":00Z" }, status: { code: "onsale" } },
+      priceRanges: [], _embedded: { venues: [{ name: "Theatre", city: { name: "London" } }] } });
+    const fetchFor = name => async () => ({ ok: true, status: 200, json: async () => ({ _embedded: { events: [ev(name, "2026-12-12", "14:30"), ev(name, "2026-12-12", "19:30")] } }) });
+    const page = "https://www.londontheatredirect.com/musical/hamilton-west-end-tickets";
+    console.log(JSON.stringify({
+      hamilton: await renderShow("london", "hamilton", { fetchImpl: fetchFor("Hamilton"), now, seatPlanPage: null }),
+      broadway: await renderShow("new-york", "hamilton", { fetchImpl: fetchFor("Hamilton"), now, seatPlanPage: null }),
+      without: await renderShow("london", "come-alive", { fetchImpl: fetchFor("Come Alive"), now, seatPlanPage: null }),
+      rules: {
+        ok: ltdPage("london", { ltd: page }), ny: ltdPage("new-york", { ltd: page }), closed: ltdPage("london", { ltd: page, closed: true }),
+        other: ltdPage("london", { ltd: "https://example.com/musical/x" }), query: ltdPage("london", { ltd: page + "?x=1" })
+      },
+      seller: sellerOf(page), evil: sellerOf("https://www.londontheatredirect.com.evil.example/musical/x"),
+      impact: affiliateUrl(page, "show-hamilton"), go: goPath(page, "show-hamilton"),
+      resolved: resolve({ u: page, subId1: "show-hamilton" }), cont: continuePage("ltd", "/go")
+    }));`);
+  // Only real London Theatre Direct show pages of London shows that are still on.
+  expect(r.rules).toEqual({ ok: "https://www.londontheatredirect.com/musical/hamilton-west-end-tickets", ny: "", closed: "", other: "", query: "" });
+  // /go accepts its pages, sends them through the Impact link with the page and where the click came from.
+  expect(r.seller).toBe("ltd");
+  expect(r.evil).toBeNull();
+  expect(r.impact).toBe("https://imp.i108736.net/c/7761524/1029715/11264?u=https%3A%2F%2Fwww.londontheatredirect.com%2Fmusical%2Fhamilton-west-end-tickets&subId1=show-hamilton");
+  expect(r.go).toBe("/go?u=https%3A%2F%2Fwww.londontheatredirect.com%2Fmusical%2Fhamilton-west-end-tickets&subId1=show-hamilton");
+  expect(r.resolved).toEqual({ seller: "ltd", subId: "show-hamilton", target: r.impact });
+  expect(r.cont).toContain("<title>Continue to London Theatre Direct</title>");
+  // London show page: the box, the times table and the buttons under "no times" all start with it.
+  const box = (r.hamilton.match(/<section class="card nexttix"[\s\S]*?<\/section>/) || [""])[0];
+  expect(box).toMatch(/<span class="btns"><a class="btn tix ltd" href="\/go\?u=https%3A%2F%2Fwww\.londontheatredirect\.com%2Fmusical%2Fhamilton-west-end-tickets&amp;subId1=top-hamilton"[^>]*>/);
+  expect((box.match(/class="btn tix ltd"/g) || []).length).toBe(2);
+  expect(box).toMatch(/rel="noopener nofollow sponsored"/);
+  const dates = (r.hamilton.match(/<div class="card" id="dates">[\s\S]*?<\/table>/) || [""])[0];
+  expect((dates.match(/<span class="sellers"><a class="chip ltd"/g) || []).length).toBe(2);
+  expect(r.hamilton).toContain('choose <span translate="no">London Theatre Direct</span>, SeatPlan or Ticketmaster.');
+  // The privacy and terms pages already say some links are affiliate links; the seller is named there too.
+  // New York and a London show it doesn't sell: no London Theatre Direct anywhere on the page.
+  expect(r.broadway).not.toContain("londontheatredirect");
+  expect(r.broadway).not.toContain("London Theatre Direct");
+  expect(r.without).not.toContain("londontheatredirect");
+});
+
+test("the privacy and terms pages name London Theatre Direct among the affiliate sellers", async ({ page }) => {
+  for (const href of ["/privacy/", "/terms/"]) {
+    const res = await page.goto(href);
+    expect(res.status(), href).toBe(200);
+    await expect(page.locator("main")).toContainText("London Theatre Direct, SeatPlan and Ticketmaster");
+  }
+});

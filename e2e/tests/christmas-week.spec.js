@@ -60,7 +60,9 @@ test.describe("Christmas week pages", () => {
     expect(new Set(sp.map(u => u.searchParams.get("subId1")))).toEqual(new Set(["holiday-wicked"]));
     expect(sp[0].searchParams.get("u")).toBe("https://seatplan.com/london/wicked-tickets/tickets/21-dec-2026/7-30pm/");
     // SeatPlan before Ticketmaster in every seller pair (Yuval, 5 Dec 2026; PR #135).
-    expect(r.page).toMatch(/<span class="sellers"><a class="chip sp"[^>]*>SeatPlan<\/a><a class="chip tm"/);
+    // In London, London Theatre Direct comes first (Yuval, 9 Dec 2026), to the show's page there, through /go.
+    expect(r.page).toMatch(/<span class="sellers"><a class="chip ltd" href="\/go\?u=https%3A%2F%2Fwww\.londontheatredirect\.com%2Fmusical%2Fwicked-tickets&amp;subId1=holiday-wicked"[^>]*>London Theatre Direct<\/a><a class="chip sp"[^>]*>SeatPlan<\/a><a class="chip tm"/);
+    expect(r.page).not.toMatch(/<a class="chip (sp|tm)"[^>]*>[^<]+<\/a><a class="chip ltd"/);
     expect(r.page).not.toMatch(/<a class="chip tm"[^>]*>Ticketmaster<\/a><a class="chip sp"/);
     // Ticketmaster: filled in by the page from /api/tm-link (src=holiday), hidden until then; one per performance.
     expect((r.page.match(/<a class="chip tm" hidden data-tm="[^"]+" data-date="\d{4}-\d\d-\d\d" data-time="\d\d:\d\d"/g) || []).length).toBe(9);

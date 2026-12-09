@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { test, expect, reachSeller, tripDates, LOCAL } from "./fixtures.js";
 
 const CITIES = [
-  { key: "london", startButton: "London · West End", area: "West End", sellerPath: /seatplan\.com\/london\/|ticketmaster\.co\.uk/ },
+  { key: "london", startButton: "London · West End", area: "West End", sellerPath: /londontheatredirect\.com\/|seatplan\.com\/london\/|ticketmaster\.co\.uk/ },
   { key: "broadway", startButton: "New York · Broadway", area: "Broadway", sellerPath: /seatplan\.com\/new-york\/|ticketmaster\.com/ },
 ];
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
@@ -95,7 +95,13 @@ for (const city of CITIES) {
       // Ticket button -> "Buy tickets" dialog -> link through /go -> the seller. A SeatPlan or
       // Ticketmaster button: a show neither sells (1 Dec 2026: the pantomime Peter Pan, first West End
       // matinee on 11 Dec) only has its official site, which the seller stub can't stand in for here.
-      await page.locator("button.book-seller[data-seller=seatplan], button.book-seller[data-seller=ticketmaster]").first().click();
+      // London Theatre Direct (London only, Yuval 9 Dec 2026) is each show's first seller when the guide
+      // has its page for the show; the sample schedule's London shows all have one. Never in New York.
+      const rows = await sellers.evaluateAll(bs => [...new Set(bs.map(b => b.parentElement))].map(p => [...p.querySelectorAll("button.book-seller")].map(b => b.dataset.seller)));
+      if (city.key === "london" && LOCAL) expect(rows.map(r => r[0])).toEqual(rows.map(() => "ltd"));
+      if (city.key !== "london") expect(rows.flat()).not.toContain("ltd");
+      for (const r of rows) expect(r.indexOf("ltd"), `London Theatre Direct is not first: ${r}`).toBeLessThanOrEqual(0);
+      await page.locator("button.book-seller[data-seller=ltd], button.book-seller[data-seller=seatplan], button.book-seller[data-seller=ticketmaster]").first().click();
       await expect(page.locator("#leaveTitle")).toBeVisible();
       // The box names what was chosen and reminds the buyer to check it on the seller's page.
       await expect(page.locator("#leaveShow")).toContainText(/\d{1,2}:\d{2}/);
