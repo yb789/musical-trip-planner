@@ -227,7 +227,11 @@
     },
     {
       "path": "/api/guide-check",
-      "schedule": "0 5 * * 1"
+      "schedule": "0 3 * * 1"
+    },
+    {
+      "path": "/api/guide-check",
+      "schedule": "0 3 * * 4"
     },
     {
       "path": "/api/stats?report=daily",

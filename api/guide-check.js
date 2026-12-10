@@ -1,7 +1,9 @@
 import { runGuideCheck, emailReport, summaryLine } from "../lib/guide-check.js";
 
-// Weekly guide check (Vercel cron, see vercel.json "crons"). Compares the show guide with the
-// live schedule, SeatPlan and Ticketmaster and emails the report to info@ via Resend.
+// Guide check, Mondays and Thursdays (Vercel cron, see vercel.json "crons": 03:00 UTC, i.e. 05:00 Israel
+// time in winter, so the email is in before Show-Data Keeper reads it at 07:31 even with the Hobby plan's
+// up-to-an-hour delay). Compares the show guide with the live schedule, SeatPlan and Ticketmaster and
+// emails the report to info@ via Resend.
 // Protected by CRON_SECRET: Vercel sends "Authorization: Bearer <CRON_SECRET>" with every cron call,
 // and the dashboard's "Run" button (Settings -> Cron Jobs) does the same.
 // ?send=0 returns the report as JSON without emailing (still needs the secret).
