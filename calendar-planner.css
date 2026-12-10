@@ -99,3 +99,25 @@ body.pc-mode .next-day{display:none}
 .pc-holiday{display:block;margin-top:2px;padding:5px 7px;border-radius:8px;background:#fdf1e7;border:1px solid #efc9a8;color:#7c2d12;font-size:12px;font-weight:600;line-height:1.3;text-decoration:none}
 .pc-holiday:hover,.pc-holiday:focus-visible{background:#fae2cc;text-decoration:underline}
 @media (max-width:700px){.pc-day .pc-holiday{align-self:center;flex:0 0 auto;max-width:96px;text-align:center}}
+
+/* Day by day = one day of the calendar (10 Dec 2026, Yuval): the day's slots, bigger; pressing one
+   shows its shows in place with "All slots" to go back. The old Matinee / Evening lists are hidden. */
+#scheduleView.dbd-mode .sessions>.session{display:none}
+.dbd{margin:12px 0 6px}
+.dbd-slots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dbd .pc-slot{font-size:14px}
+.dbd .pc-slot-lbl{font-size:13px}
+.dbd .pc-slot.pc-main,.dbd .pc-slot.pc-main.none{min-height:104px;padding:12px 14px;gap:4px;border-radius:12px}
+.dbd .pc-slot.pc-main .pc-slot-show{font-size:17px}
+.dbd .pc-slot.pc-minor,.dbd .pc-slot.pc-minor.none{grid-column:1/-1;min-height:46px;padding:8px 12px;font-size:13px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;border-radius:10px}
+.dbd .pc-slot.pc-minor .pc-slot-lbl{font-size:12px}
+.dbd .pc-slot.pc-minor .pc-slot-show{font-size:14px}
+.dbd .pc-slot.pc-minor[data-slot="early"],.dbd .pc-slot.pc-minor[data-slot="late"]{order:1}
+.dbd .pc-empty-day{grid-column:1/-1;font-size:14px;padding:12px 4px}
+.dbd .pc-holiday{margin-top:10px;font-size:13px;padding:8px 10px}
+.dbd-list-head{display:flex;gap:12px;align-items:center;margin-bottom:10px;padding:8px 0;position:sticky;top:0;z-index:3;background:var(--paper)}
+.dbd-list-head h3{margin:0}
+.dbd-back{min-height:44px;font-weight:800;white-space:nowrap;flex:0 0 auto}
+#dbdList{border:1px solid var(--line);border-radius:15px;padding:2px 13px;background:#fff}
+#scheduleView.dbd-mode #clearDayBtn[style*="hidden"]{display:none}
+#scheduleView.dbd-mode .day-head{margin-bottom:4px}
