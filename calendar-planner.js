@@ -117,6 +117,10 @@
     }
     return out;
   }
+  // "Find a show" (planner-find.js) marks the slots where the shows searched for play with a coloured
+  // dot, and a tap on such a slot puts the show there (10 Dec 2026, Yuval).
+  const dots=(date,k,c)=>{try{return typeof window.mhSearchDots==='function'?window.mhSearchDots(date,k,c):''}catch(e){console.error(e);return ''}};
+  const searchTap=(date,k)=>{try{return typeof window.mhSearchTap==='function'&&window.mhSearchTap(date,k)}catch(e){console.error(e);return false}};
   function slotHtml(date,s){
     const i=SLOT_INFO[s.k],lbl=`<span class="pc-slot-lbl">${i.icon} ${i.label}</span>`;
     // Matinee and evening are the main slots and get bigger boxes; morning, early evening and
@@ -126,10 +130,10 @@
       const booked=s.c.booked||s.c.bookingReference;
       const cl=clashes(date,s.c.name,s.c.time,s.k);
       const warn=cl.length?`<span class="pc-slot-warn" title="${esc(cl.map(x=>clashText(x,false)).join(' '))}">⚠ ${cl.some(x=>x.overlap)?'Overlaps another show':'Tight timing'}</span>`:'';
-      return `<button type="button" class="pc-slot${size} filled${cl.length?' tight':''}" data-date="${date}" data-slot="${s.k}" data-kind="${esc(s.c.kind||kindOfShow(s.c.name))}" title="Change or remove the ${i.label.toLowerCase()} show">${s.c.found?'<span class="pf-dot" title="Added with Find a show"></span><span class="pf-sr"> (added with Find a show)</span>':''}${lbl}<b class="pc-slot-show">${esc(cleanShowTitle(s.c.name))}</b><span class="pc-slot-time">${esc(s.c.time)}${partLabel(s.c.name,s.c.time,date)?' · '+partLabel(s.c.name,s.c.time,date):''}${booked?' · <span class="pc-booked">✓ Booked</span>':''}</span>${warn}</button>`;
+      return `<button type="button" class="pc-slot${size} filled${cl.length?' tight':''}" data-date="${date}" data-slot="${s.k}" data-kind="${esc(s.c.kind||kindOfShow(s.c.name))}" title="Change or remove the ${i.label.toLowerCase()} show">${dots(date,s.k,s.c)}${lbl}<b class="pc-slot-show">${esc(cleanShowTitle(s.c.name))}</b><span class="pc-slot-time">${esc(s.c.time)}${partLabel(s.c.name,s.c.time,date)?' · '+partLabel(s.c.name,s.c.time,date):''}${booked?' · <span class="pc-booked">✓ Booked</span>':''}</span>${warn}</button>`;
     }
     if(!s.n)return `<div class="pc-slot${size} none" data-slot="${s.k}">${lbl}<span class="pc-slot-add">No ${i.label.toLowerCase()} shows</span></div>`;
-    return `<button type="button" class="pc-slot${size} empty" data-date="${date}" data-slot="${s.k}" title="See the ${s.n} ${i.label.toLowerCase()} show${s.n===1?'':'s'}">${lbl}<span class="pc-slot-add">+ Choose · ${s.n} show${s.n===1?'':'s'}</span></button>`;
+    return `<button type="button" class="pc-slot${size} empty" data-date="${date}" data-slot="${s.k}" title="See the ${s.n} ${i.label.toLowerCase()} show${s.n===1?'':'s'}">${dots(date,s.k,null)}${lbl}<span class="pc-slot-add">+ Choose · ${s.n} show${s.n===1?'':'s'}</span></button>`;
   }
 
   // Christmas & New Year day pages (29 Nov 2026, marketing plan): a trip day that is one of the
@@ -170,10 +174,8 @@
       html+=`<div class="pc-day${filled?' has-show':''}${d===state.active?' active':''}" data-date="${d}">${num}<div class="pc-slots">${body}</div>${holidayLink(d)}</div>`;
     }
     html+='</div>';
-    // The pink dot marks shows added with "Find a show" (10 Dec 2026, Yuval); say what it means.
-    if(trip.some(x=>MH_SESSIONS.some(k=>((choices()[x]||{})[k]||{}).found)))html+='<p class="pc-legend"><span class="pf-dot" aria-hidden="true"></span> Added with “Find a show”</p>';
     host.innerHTML=html;
-    host.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>openSlot(b.dataset.date,b.dataset.slot));
+    host.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>{if(!searchTap(b.dataset.date,b.dataset.slot))openSlot(b.dataset.date,b.dataset.slot)});
   }
 
   // Marks every card whose show is already in the plan somewhere else.
@@ -242,7 +244,7 @@
       else if(!any)body='<div class="pc-empty-day">No performances listed on this day</div>';
       else body=slotsForDay(date,entriesFor(date)).map(s=>slotHtml(date,s)).join('');
       box.innerHTML=`<div class="dbd-slots">${body}</div>${holidayLink(date)}`;
-      box.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>openDbdSlot(b.dataset.slot));
+      box.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>{if(!searchTap(date,b.dataset.slot))openDbdSlot(b.dataset.slot)});
       return;
     }
     const {slot}=dbd,i=SLOT_INFO[slot];
