@@ -126,7 +126,7 @@
       const booked=s.c.booked||s.c.bookingReference;
       const cl=clashes(date,s.c.name,s.c.time,s.k);
       const warn=cl.length?`<span class="pc-slot-warn" title="${esc(cl.map(x=>clashText(x,false)).join(' '))}">⚠ ${cl.some(x=>x.overlap)?'Overlaps another show':'Tight timing'}</span>`:'';
-      return `<button type="button" class="pc-slot${size} filled${cl.length?' tight':''}" data-date="${date}" data-slot="${s.k}" data-kind="${esc(s.c.kind||kindOfShow(s.c.name))}" title="Change or remove the ${i.label.toLowerCase()} show">${lbl}<b class="pc-slot-show">${esc(cleanShowTitle(s.c.name))}</b><span class="pc-slot-time">${esc(s.c.time)}${partLabel(s.c.name,s.c.time,date)?' · '+partLabel(s.c.name,s.c.time,date):''}${booked?' · <span class="pc-booked">✓ Booked</span>':''}</span>${warn}</button>`;
+      return `<button type="button" class="pc-slot${size} filled${cl.length?' tight':''}" data-date="${date}" data-slot="${s.k}" data-kind="${esc(s.c.kind||kindOfShow(s.c.name))}" title="Change or remove the ${i.label.toLowerCase()} show">${s.c.found?'<span class="pf-dot" title="Added with Find a show"></span><span class="pf-sr"> (added with Find a show)</span>':''}${lbl}<b class="pc-slot-show">${esc(cleanShowTitle(s.c.name))}</b><span class="pc-slot-time">${esc(s.c.time)}${partLabel(s.c.name,s.c.time,date)?' · '+partLabel(s.c.name,s.c.time,date):''}${booked?' · <span class="pc-booked">✓ Booked</span>':''}</span>${warn}</button>`;
     }
     if(!s.n)return `<div class="pc-slot${size} none" data-slot="${s.k}">${lbl}<span class="pc-slot-add">No ${i.label.toLowerCase()} shows</span></div>`;
     return `<button type="button" class="pc-slot${size} empty" data-date="${date}" data-slot="${s.k}" title="See the ${s.n} ${i.label.toLowerCase()} show${s.n===1?'':'s'}">${lbl}<span class="pc-slot-add">+ Choose · ${s.n} show${s.n===1?'':'s'}</span></button>`;
@@ -170,6 +170,8 @@
       html+=`<div class="pc-day${filled?' has-show':''}${d===state.active?' active':''}" data-date="${d}">${num}<div class="pc-slots">${body}</div>${holidayLink(d)}</div>`;
     }
     html+='</div>';
+    // The pink dot marks shows added with "Find a show" (10 Dec 2026, Yuval); say what it means.
+    if(trip.some(x=>MH_SESSIONS.some(k=>((choices()[x]||{})[k]||{}).found)))html+='<p class="pc-legend"><span class="pf-dot" aria-hidden="true"></span> Added with “Find a show”</p>';
     host.innerHTML=html;
     host.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>openSlot(b.dataset.date,b.dataset.slot));
   }

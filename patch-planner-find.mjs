@@ -11,7 +11,8 @@ const anchor = '<button id="pcDatesBtn" type="button">📅 Change dates</button>
 if (s.split(anchor).length !== 2) { console.error('patch-planner-find: planner header not found'); process.exit(1); }
 const box = '<div id="pfBox" class="pf" hidden><label class="pf-label" for="pfInput">Find a show on your dates</label>' +
   '<div class="pf-field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
-  '<input id="pfInput" type="search" placeholder="Type a name: Hamilton, Wicked…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60"><button id="pfClear" type="button" aria-label="Clear the search">Clear</button></div>' +
+  '<input id="pfInput" type="search" placeholder="Type a name: Hamilton, Wicked…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60"><button id="pfClear" type="button" aria-label="Clear the search">Clear</button>' +
+  '<ul id="pfList" class="pf-list" role="listbox" aria-label="Shows on your dates" hidden></ul></div>' +
   '<p id="pfHint" class="pf-hint" hidden>The days it plays are outlined on the calendar below.</p>' +
   '<div id="pfResults" class="pf-results" hidden></div><div id="pfStatus" class="pf-sr" role="status" aria-live="polite"></div></div>';
 s = s.replace(anchor, anchor + box);
