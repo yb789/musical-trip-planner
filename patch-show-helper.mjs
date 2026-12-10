@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { holidayDayUrls } from './lib/site-pages.js';
 
 // Inlines the opening screen + "Help me choose" helper, with the show guide data for both cities.
 const file = 'index.html';
@@ -22,7 +23,11 @@ s = s.replace(/\s*<script id=["']show-helper-flag["'][\s\S]*?<\/script>\s*/gi, '
 s = s.replace(/\s*<script id=["']show-helper-script["'][\s\S]*?<\/script>\s*/gi, '\n');
 // Crawlable links from the planner's intro to the show pages and guides.
 s = s.replace(/\s*<p id="mh-browse"[\s\S]*?<\/p>/, '');
-s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, '$1<p id="mh-browse" class="small">Browse: <a href="/london/">West End musicals</a> · <a href="/new-york/">Broadway musicals</a> · <a href="/guides/">Theatre trip guides</a></p>$2');
+// 10 Dec 2026 (Yuval's choice): while New Year's Eve / New Year's Day are listed (on the build day),
+// the line also links those day pages, so the site's strongest page points Google at them.
+const newYear = holidayDayUrls(new Date()).filter(d => d.slug === 'new-years-eve' || d.slug === 'new-years-day');
+const nyLinks = newYear.length ? ' · New Year: ' + newYear.map(d => `<a href="${d.url}">${d.slug === 'new-years-eve' ? "New Year's Eve" : "New Year's Day"} ${d.citySlug === 'london' ? 'in London' : 'on Broadway'}</a>`).join(' · ') : '';
+s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, (m, a, b) => `${a}<p id="mh-browse" class="small">Browse: <a href="/london/">West End musicals</a> · <a href="/new-york/">Broadway musicals</a> · <a href="/guides/">Theatre trip guides</a>${nyLinks}</p>${b}`);
 // The "Find a show by name" box on the opening screen (static/show-search.js, shared with the site pages).
 s = s.replace(/\s*<script id=["']show-search-script["'][^>]*><\/script>/gi, '');
 s = s.replace('</head>', `<script id="show-search-script" defer src="/show-search.js?v=2"></script>\n<script id="show-helper-flag">window.MH_SHARED_PLAN=/[?&]plan=/.test(location.search)</script>\n<style id="show-helper-style">\n${css}\n</style>\n</head>`);

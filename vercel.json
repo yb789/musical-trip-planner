@@ -226,6 +226,10 @@
       "schedule": "0 1 * * *"
     },
     {
+      "path": "/api/stats?report=index",
+      "schedule": "40 1 * * *"
+    },
+    {
       "path": "/api/guide-check",
       "schedule": "0 3 * * 1"
     },

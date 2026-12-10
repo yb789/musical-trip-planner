@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -12,6 +12,8 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //   /london/running-times/ /new-york/running-times/ -> ?type=show&slug=running-times (every show's running time)
 //   /london/closing-soon/ /new-york/closing-soon/ -> ?type=show&slug=closing-soon (last performances soon)
 //   /new-york/monday/ -> ?type=show&slug=monday (Broadway shows on the next four Mondays)
+//   /new-york/no-intermission/ /london/no-interval/ -> ?type=show&slug=… (shows with no break)
+//   /london/two-shows-one-day/ /new-york/two-shows-one-day/ -> ?type=show&slug=two-shows-one-day
 //   /guides/  /guides/:slug/         -> ?type=guide&slug=…
 //   /about/                          -> ?type=about
 //   /go?u=…&subId1=…                 -> ?type=go  (ticket redirect, lib/go.js)
@@ -91,6 +93,22 @@ export default async function handler(req, res) {
       let week = null;
       try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("running times schedule failed", city, err?.message || err); }
       html = renderRunningTimes(city, { week });
+      cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
+    }
+    // /new-york/no-intermission/ and /london/no-interval/ (10 Dec 2026): every show with no break,
+    // from the show guide, with this week's start times when the stored schedule can be read.
+    else if (type === "show" && CITIES[city] && slug === NO_BREAK_SLUGS[city]) {
+      let week = null;
+      try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("no-break schedule failed", city, err?.message || err); }
+      html = renderNoBreak(city, { week });
+      cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
+    }
+    // /london/two-shows-one-day/ and /new-york/two-shows-one-day/ (10 Dec 2026): this week's matinees
+    // with their finish times and the evening shows still in reach, from the stored schedule.
+    else if (type === "show" && CITIES[city] && slug === TWO_SHOWS_SLUG) {
+      let week = null;
+      try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("two-shows schedule failed", city, err?.message || err); }
+      html = renderTwoShows(city, week);
       cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
     }
     // /london/closing-soon/ and /new-york/closing-soon/: shows with an announced last performance soon.
