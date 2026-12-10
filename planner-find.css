@@ -31,3 +31,20 @@
 .pf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pc-day.pf-hit{box-shadow:0 0 0 3px #d6a860;border-color:#d6a860}
 @media(max-width:560px){.pf{padding:12px}.pf-date{flex-basis:100%}}
+/* The drop-down of matching shows (10 Dec 2026, Yuval). */
+.pf-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid #cfc7ba;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.16);max-height:min(320px,60vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pf-list[hidden]{display:none}
+.pf-opt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-height:48px;padding:9px 12px;border-radius:9px;cursor:pointer;font-size:16px}
+.pf-opt b{font-weight:700}
+.pf-opt:hover,.pf-opt.active{background:#edf3f0}
+.pf-opt-sum{flex-basis:100%;font-size:13px;color:var(--muted)}
+.pf-back{border:0;background:none;padding:0 0 6px;min-height:32px;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer}
+.pf-ask{background:#fff4d6;border:1px solid #e6c46a}
+.pf-ask-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pf-ask-btns button{margin:0;min-height:44px;font-weight:700;display:inline-block}
+.pf-ask .pf-swap{background:var(--green);color:#fff;border-color:var(--green)}
+/* The dot on a calendar slot filled from "Find a show" (calendar-planner.js draws it). */
+.pf-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0457b;box-shadow:0 0 0 2px #fff;vertical-align:middle}
+.pc-slot.filled{position:relative}
+.pc-slot .pf-dot{position:absolute;top:6px;right:6px}
+.pc-legend{margin:8px 2px 0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}

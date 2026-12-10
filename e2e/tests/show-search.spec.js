@@ -187,6 +187,17 @@ async function openPlanner(page, startButton = "London · West End") {
 }
 const found = page => page.locator("#pfResults .pf-show");
 const times = page => page.locator("#pfResults button.pf-time");
+const dropdown = page => page.locator("#pfList .pf-opt");
+// Type in the box and choose the show from the drop-down (10 Dec 2026: the times appear only after
+// a show is chosen from the list).
+async function chooseShow(page, typed, name) {
+  await page.locator("#pfInput").fill(typed);
+  const opt = page.locator(`#pfList .pf-opt[data-name=${JSON.stringify(name)}]`);
+  await expect(opt).toBeVisible();
+  await opt.click();
+  await expect(page.locator("#pfList")).toBeHidden();
+  await expect(page.locator(`#pfResults .pf-show[data-show-name=${JSON.stringify(name)}]`)).toBeVisible();
+}
 
 test.describe("inside the planner", () => {
   test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
@@ -201,12 +212,22 @@ test.describe("inside the planner", () => {
         const [name, list] = [...per].sort((a, b) => b[1].length - a[1].length)[0];
         return { name, title: cleanShowTitle(name), count: list.length, dates: new Set(list.map(x => x.slice(0, 10))).size };
       });
+      // Typing opens the drop-down; it lists the show with how often it plays on the trip.
       await page.locator("#pfInput").fill(show.title);
+      const opt = page.locator(`#pfList .pf-opt[data-name=${JSON.stringify(show.name)}]`);
+      await expect(opt).toBeVisible();
+      await expect(opt).toContainText(`${show.dates} of your 3 days · ${show.count} time`);
+      await expect(found(page)).toHaveCount(0); // no times until a show is chosen
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await opt.click();
+      await expect(page.locator("#pfList")).toBeHidden();
+      await expect(page.locator("#pfInput")).toHaveValue(show.title);
       const card = page.locator(`#pfResults .pf-show[data-show-name=${JSON.stringify(show.name)}]`);
       await expect(card).toBeVisible();
+      await expect(found(page)).toHaveCount(1);
       await expect(card.locator("button.pf-time")).toHaveCount(show.count);
       await expect(card).toContainText(`Plays on ${show.dates} of your 3 days`);
-      if (await found(page).count() === 1) await expect(page.locator("#planCal .pc-day.pf-hit")).toHaveCount(show.dates);
+      await expect(page.locator("#planCal .pc-day.pf-hit")).toHaveCount(show.dates);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
       await expect(page.locator("button.pc-slot.filled")).toHaveCount(0);
@@ -215,12 +236,16 @@ test.describe("inside the planner", () => {
       await first.click();
       await expect(page.locator("button.pc-slot.filled")).toHaveCount(1);
       await expect(page.locator(`button.pc-slot.filled[data-date="${when.date}"]`)).toContainText(show.title);
+      // The slot carries the coloured dot of a show added from the search, and the calendar says what it means.
+      await expect(page.locator(`button.pc-slot.filled[data-date="${when.date}"] .pf-dot`)).toBeVisible();
+      await expect(page.locator("#planCal .pc-legend")).toContainText("Added with “Find a show”");
       // The time now shows as in the plan, and the plan is saved.
       await expect(card.locator("button.pf-time.on")).toHaveCount(1);
       await expect(card.locator("button.pf-time.on")).toBeDisabled();
       const saved = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("musicalPlannerLive")).choices));
       expect(saved).toContain(when.time);
       expect(saved).toContain(JSON.stringify(show.name).slice(1, -1));
+      expect(saved).toContain('"found":true');
 
       // Clear: results and outlines go, the choice stays.
       await page.locator("#pfClear").click();
@@ -233,7 +258,7 @@ test.describe("inside the planner", () => {
   test("a show that is already in the plan asks before it is added a second time", async ({ page }) => {
     test.skip(!LOCAL, "needs the sample schedule, where the same show plays every day");
     await openPlanner(page);
-    await page.locator("#pfInput").fill("wicked");
+    await chooseShow(page, "wicked", "Wicked");
     await expect(times(page)).toHaveCount(6);
     await times(page).nth(0).click();
     await expect(page.locator("button.pc-slot.filled")).toHaveCount(1);
@@ -248,6 +273,8 @@ test.describe("inside the planner", () => {
     test.skip(!LOCAL, "needs the sample schedule, which has one play");
     await openPlanner(page);
     await page.locator("#pfInput").fill("mousetrap");
+    await expect(dropdown(page)).toContainText(["hidden in your filter"]);
+    await dropdown(page).first().click();
     await expect(found(page)).toHaveCount(1);
     await expect(found(page)).toContainText("The Mousetrap");
     await expect(page.locator("#pfResults .pf-note")).toContainText("“Plays” is switched off");
@@ -266,7 +293,7 @@ test.describe("inside the planner", () => {
     test.skip(!LOCAL, "needs the sample schedule");
     await openPlanner(page);
     await page.evaluate(() => { state.excluded[state.city].add("Hamilton"); save(); renderSidebar(); renderDay(); });
-    await page.locator("#pfInput").fill("hamiltn"); // with a typing slip
+    await chooseShow(page, "hamiltn", "Hamilton"); // with a typing slip
     await expect(found(page)).toContainText("Hamilton");
     await expect(page.locator("#pfResults .pf-note")).toContainText("unticked this show");
     await expect(times(page).first()).toBeDisabled();
@@ -293,6 +320,75 @@ test.describe("inside the planner", () => {
     await page.locator("#pfInput").fill("phantom");
     await page.locator("#pfDates").click();
     await expect(page.locator("#continueBtn")).toBeVisible();
+  });
+});
+
+test.describe("inside the planner: drop-down, swap question and dot", () => {
+  test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
+  test.skip(!LOCAL, "needs the sample schedule, where the same shows play every day at 14:30 and 19:30");
+
+  test("several matches are listed; the keyboard chooses one; Escape closes the list; Other shows goes back", async ({ page }) => {
+    await openPlanner(page);
+    await page.evaluate(() => window.mhSetKind && window.mhSetKind("play", true)); // so The Mousetrap is on the calendar too
+    await page.locator("#pfInput").fill("the");
+    await expect(dropdown(page)).toHaveCount(2);
+    await expect(dropdown(page)).toContainText(["The Lion King", "The Mousetrap"], { ignoreCase: true });
+    await expect(page.locator("#pfInput")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#pfInput").press("Escape");
+    await expect(page.locator("#pfList")).toBeHidden();
+    await expect(page.locator("#pfInput")).toHaveValue("the"); // the first Escape only closes the list
+    await page.locator("#pfInput").press("ArrowDown"); // opens it again, on the first show
+    await expect(dropdown(page)).toHaveCount(2);
+    const second = await dropdown(page).nth(1).getAttribute("data-name");
+    await page.locator("#pfInput").press("ArrowDown");
+    await expect(dropdown(page).nth(1)).toHaveClass(/active/);
+    await page.locator("#pfInput").press("Enter");
+    await expect(found(page)).toHaveCount(1);
+    await expect(found(page)).toHaveAttribute("data-show-name", second);
+    await page.locator("#pfResults .pf-back").click();
+    await expect(found(page)).toHaveCount(0);
+    await expect(dropdown(page)).toHaveCount(2);
+  });
+
+  test("a time whose slot already holds another show asks before swapping; only shows added from the search get the dot, also after a reload", async ({ page }) => {
+    await openPlanner(page);
+    // Hamilton at the first day's matinee, chosen the usual way (the slot's Choose list): no dot.
+    const first = await page.locator("button.pc-slot.empty").first().getAttribute("data-date");
+    await page.evaluate(d => { state.active = d; commitChoice("Hamilton", "14:30"); }, first);
+    const slot = page.locator(`button.pc-slot.filled[data-date="${first}"][data-slot="matinee"]`);
+    await expect(slot).toContainText("Hamilton");
+    await expect(slot.locator(".pf-dot")).toHaveCount(0);
+    await expect(page.locator("#planCal .pc-legend")).toHaveCount(0);
+
+    await chooseShow(page, "wicked", "Wicked");
+    const wickedFirst = page.locator(`#pfResults button.pf-time[data-date="${first}"][data-time="14:30"]`);
+    await wickedFirst.click();
+    const ask = page.locator("#pfResults .pf-ask");
+    await expect(ask).toContainText("is already Hamilton at 14:30");
+    await page.locator("#pfResults .pf-keep").click(); // No: Hamilton stays
+    await expect(ask).toHaveCount(0);
+    await expect(slot).toContainText("Hamilton");
+    await wickedFirst.click();
+    await page.locator("#pfResults .pf-swap").click(); // Yes: Wicked takes the slot
+    await expect(slot).toContainText("Wicked");
+    await expect(slot.locator(".pf-dot")).toBeVisible();
+    await expect(page.locator("#planCal .pc-legend")).toBeVisible();
+    // A free slot is filled straight away, with no question.
+    await page.locator(`#pfResults button.pf-time[data-date="${first}"][data-time="19:30"]`).click();
+    await expect(page.locator("#duplicateOverlay")).toBeVisible(); // Wicked is already in the plan
+    await page.locator("#duplicateYes").click();
+    await expect(page.locator(`button.pc-slot.filled[data-date="${first}"][data-slot="evening"] .pf-dot`)).toBeVisible();
+    await expect(page.locator("#planCal .pf-dot:not(.pc-legend .pf-dot)")).toHaveCount(2);
+
+    // The dot is saved with the plan.
+    await page.reload();
+    await page.getByRole("button", { name: /^Resume my trip/ }).click();
+    await expect(page.locator(`button.pc-slot.filled[data-date="${first}"][data-slot="matinee"] .pf-dot`)).toBeVisible({ timeout: SCHEDULE_WAIT });
+    await expect(page.locator("#planCal .pc-legend")).toBeVisible();
+    // Choosing the slot again the usual way takes the dot away.
+    await page.evaluate(d => { state.active = d; commitChoice("The Lion King", "14:30"); }, first);
+    await expect(page.locator(`button.pc-slot.filled[data-date="${first}"][data-slot="matinee"]`)).toContainText("The Lion King");
+    await expect(page.locator(`button.pc-slot.filled[data-date="${first}"][data-slot="matinee"] .pf-dot`)).toHaveCount(0);
   });
 });
 
