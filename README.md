@@ -23,7 +23,7 @@ change is tested end to end", are in `CLAUDE.md`.
 |---|---|
 | `index.html`, `*.js`, `*.css` | Source of the single-page planner. **Do not edit `public/`** — it is generated. |
 | `patch-*.mjs`, `build.mjs` | Build-time patches assembled into `public/index.html` (`node build.mjs`). Order matters; each patch asserts the text it replaces. |
-| `api/` | Vercel serverless functions: `schedule` (live London/Broadway timetables), `plan` + `plan-page` (shared itineraries, Neon Postgres), `pages` (show, city, matinee, guide and about pages), `og` (social images), `tm-link` (Ticketmaster affiliate links), `feedback`, `guide-check` (weekly cron). |
+| `api/` | Vercel serverless functions: `schedule` (live London/Broadway timetables), `plan` + `plan-page` (shared itineraries, Neon Postgres), `pages` (show, city, matinee, guide and about pages), `og` (social images), `tm-link` (Ticketmaster affiliate links), `feedback`, `guide-check` (cron, Mondays and Thursdays). |
 | `lib/` | Shared server code: scrapers, SeatPlan matching, page renderers, plan storage. |
 | `data/shows-*.json` | The show guide: titles, venues, dates, runtime, blurbs, tags. |
 | `static/` | Files copied to `public/` as-is (robots, sitemap, manifest, favicon). |
@@ -32,5 +32,5 @@ change is tested end to end", are in `CLAUDE.md`.
 ## Running and deploying
 
 - `npm ci && node build.mjs` builds `public/`. Vercel runs the same command on every push; pull-request branches get a preview URL.
-- Environment variables on Vercel: `DATABASE_URL` (Neon: shared plans and feedback), `RESEND_API_KEY`, `FEEDBACK_TO`, `FEEDBACK_FROM`, `FEEDBACK_SALT` (feedback form and guide-check emails), `TICKETMASTER_API_KEY` (Ticketmaster links), `CRON_SECRET` (weekly guide check). Affiliate IDs are in the code. None are needed to build the static page locally.
-- Schedules are scraped from public listing pages; when a source site changes its markup the parser in `lib/` or `api/` needs updating (the weekly guide check emails a report).
+- Environment variables on Vercel: `DATABASE_URL` (Neon: shared plans and feedback), `RESEND_API_KEY`, `FEEDBACK_TO`, `FEEDBACK_FROM`, `FEEDBACK_SALT` (feedback form and guide-check emails), `TICKETMASTER_API_KEY` (Ticketmaster links), `CRON_SECRET` (guide check). Affiliate IDs are in the code. None are needed to build the static page locally.
+- Schedules are scraped from public listing pages; when a source site changes its markup the parser in `lib/` or `api/` needs updating (the twice-weekly guide check emails a report).
