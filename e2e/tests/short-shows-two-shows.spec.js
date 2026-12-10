@@ -157,8 +157,9 @@ test.describe("the new pages open", () => {
       expect(res.status()).toBe(200);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
       expect((await apiGet(request, `/${c}/${slug}`)).status()).toBe(200);
-      // The local copy has no stored schedule, so the two-shows page says so (its code is tested above).
-      if (LOCAL && slug === "two-shows-one-day") {
+      // The local copy has no stored schedule; with no network it can't read the live one either, and
+      // then the two-shows page says so (its code is tested above). With a network it lists the week.
+      if (LOCAL && slug === "two-shows-one-day" && !(await page.locator("main table a").count())) {
         await expect(page.locator("main")).toContainText("aren't available right now");
         return;
       }
