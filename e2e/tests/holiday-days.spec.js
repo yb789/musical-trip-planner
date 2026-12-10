@@ -176,6 +176,44 @@ test.describe("Christmas & New Year day pages", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "the page is wider than the screen").toBe(true);
   });
 
+  // 10 Dec 2026 (Yuval): his r/TheWestEnd thread asked how bad getting home is after a show on New
+  // Year's Eve, and the London page is getting that traffic. The page now has a "getting home"
+  // section with the tips, tied to that day's finish times, linking the official pages to check.
+  test("London's New Year's Eve page tells you how to get home, with the official links", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { renderHolidayDay } from "./lib/site-pages.js";
+      const now = new Date("2026-12-10T10:00:00Z");
+      const data = { start: "2026-12-28", end: "2027-01-03", refreshedAt: "2026-12-10T03:00:00Z", shows: [],
+        schedule: { "2026-12-31": [["Wicked", "14:30"], ["Wicked", "19:30"], ["Hamilton", "19:00"]], "2027-01-01": [["Wicked", "19:30"]] } };
+      console.log(JSON.stringify({
+        nye: renderHolidayDay("london", "new-years-eve", data, { now }),
+        unlisted: renderHolidayDay("london", "new-years-eve", null, { now }),
+        nyd: renderHolidayDay("london", "new-years-day", data, { now }),
+        ny: renderHolidayDay("new-york", "new-years-eve", data, { now })
+      }));`);
+    const text = h => h.replace(/&#39;/g, "'");
+    const nye = text(r.nye);
+    expect(nye).toContain('<h2 id="getting-home">Getting home after a show on New Year\'s Eve</h2>');
+    expect(nye).toContain('<a class="btn" href="#getting-home">Getting home that night</a>');
+    // Tied to the day's own finish times (Hamilton 7:00 pm + 2h 45m, Wicked 7:30 pm + 2h 45m; Wicked's matinee).
+    expect(nye).toContain("Evening shows on New Year's Eve 2026 finish between about 9:45 pm and 10:15 pm, so if you head home straight after the show you are ahead of the midnight crowds. A matinee is the easy choice: the last one finishes at about 5:15 pm.");
+    for (const tip of ["Take the Tube.", "Avoid about 11 pm to 1 am.", "Cross the river by Tube, not on foot or by bus.", "Skip buses and taxis near the river."]) expect(nye).toContain(`<strong>${tip}</strong>`);
+    // What only regulars report is said to be that; the official pages are linked to check on the day.
+    expect(nye).toContain("Regulars report that by early evening the central bridges are closed");
+    expect(nye).toContain('href="https://www.london.gov.uk/events/london-new-years-eve-2026/london-new-years-eve-2026-information-businesses-and-residents"');
+    expect(nye).toContain('href="https://tfl.gov.uk/status-updates/major-works-and-events/31-december"');
+    // The section comes after the day's shows, before the quick answers, and is one of them too.
+    expect(nye.indexOf('id="evening"')).toBeLessThan(nye.indexOf('id="getting-home"'));
+    expect(nye.indexOf('id="getting-home"')).toBeLessThan(nye.indexOf("<h2>Quick answers</h2>"));
+    expect(nye).toContain("<h3>How do I get home after a West End show on New Year's Eve?</h3><p>Take the Tube, and avoid travelling between about 11 pm and 1 am.");
+    expect(nye).toMatch(/"name":"How do I get home after a West End show on New Year's Eve\?"/);
+    // Before the listings are out the tips are still there, without the finish-time line.
+    expect(text(r.unlisted)).toContain('id="getting-home"');
+    expect(text(r.unlisted)).not.toContain("Evening shows on New Year's Eve 2026 finish");
+    // Only London's New Year's Eve: not New Year's Day, not Broadway.
+    for (const h of [r.nyd, r.ny]) expect(h).not.toContain("getting-home");
+  });
+
   test("the live pages load, link each other and their ticket buttons reach the sellers", async ({ page, context }) => {
     test.skip(LOCAL, "the day pages read the live schedule");
     for (const [city, days] of [["london", LONDON], ["new-york", NEW_YORK]]) {
@@ -187,6 +225,8 @@ test.describe("Christmas & New Year day pages", () => {
         await expect(page.locator(".hdnav a[href$='/']")).toHaveCount(days.length + 1);
         await expect(page.locator(`.hdnav a[href="/${city}/christmas-week/"]`)).toHaveCount(1);
         await expect(page.locator(`.hdnav a[aria-current="page"][href="/${city}/${day}/"]`)).toHaveCount(1);
+        // Getting home on New Year's Eve (10 Dec 2026): London's page only.
+        await expect(page.locator("#getting-home")).toHaveCount(city === "london" && day === "new-years-eve" ? 1 : 0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `/${city}/${day}/ is wider than the screen`).toBe(true);
         for (const a of await page.locator("a.chip.sp").all()) {
           const u = new URL(await a.getAttribute("href"), page.url());
