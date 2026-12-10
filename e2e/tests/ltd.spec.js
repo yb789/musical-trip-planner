@@ -80,3 +80,25 @@ test("the privacy and terms pages name London Theatre Direct among the affiliate
     await expect(page.locator("main")).toContainText("London Theatre Direct, SeatPlan and Ticketmaster");
   }
 });
+
+// 9 Dec 2026, live run after #155: on a 390px iPhone, /london/wicked/ was 457px wide because the
+// "London Theatre Direct" button under each time in the dates table could not wrap.
+test("a London show page with three sellers under every time still fits an iPhone screen", async ({ page }) => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const { html } = inSite(`import { renderShow } from "./lib/site-pages.js";
+    process.env.TICKETMASTER_API_KEY = "test";
+    const now = Date.parse("2026-12-09T10:00:00Z");
+    const ev = (date, time) => ({ name: "Wicked", url: "https://www.ticketmaster.co.uk/w/event/" + date + time.replace(":", ""),
+      dates: { start: { localDate: date, localTime: time + ":00", dateTime: date + "T" + time + ":00Z" }, status: { code: "onsale" } },
+      priceRanges: [{ min: 35, currency: "GBP" }], _embedded: { venues: [{ name: "Apollo Victoria Theatre", city: { name: "London" } }] } });
+    const events = ["2026-12-10", "2026-12-11", "2026-12-12"].flatMap(d => [ev(d, "14:30"), ev(d, "19:30")]);
+    const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ _embedded: { events } }) });
+    console.log(JSON.stringify({ html: await renderShow("london", "wicked", { fetchImpl, now, seatPlanPage: "https://seatplan.com/london/wicked-tickets/" }) }));`);
+  expect(html).toContain('class="chip ltd"');
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.setContent(html);
+    const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    expect(scroll, `wider than a ${width}px screen`).toBeLessThanOrEqual(inner);
+  }
+});
