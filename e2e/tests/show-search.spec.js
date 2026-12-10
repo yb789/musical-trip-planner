@@ -287,6 +287,25 @@ test.describe("inside the planner", () => {
     await expect(page.locator("#pcModalTitle")).toBeVisible();
   });
 
+  test("each show searched gets its own colour, also one after the other; a show searched again keeps its colour", async ({ page }) => {
+    test.skip(!LOCAL, "needs the sample schedule");
+    await openPlanner(page);
+    const colour = n => dots(page, n).first().evaluate(e => getComputedStyle(e).backgroundColor);
+    // One at a time: search, add it, search the next (the first show has left the list by then).
+    const seen = [];
+    for (const [typed, name] of [["wicked", "Wicked"], ["hamilton", "Hamilton"], ["lion king", "The Lion King"]]) {
+      await chooseShow(page, typed, name);
+      await expect(chips(page)).toHaveCount(1);
+      seen.push(await colour(name));
+      await page.locator(`#planCal button.pc-slot.empty .pf-dot[data-dot=${JSON.stringify(name)}]`).first().click(); // a free slot
+      await expect(chips(page)).toHaveCount(0);
+    }
+    expect(new Set(seen).size, `colours: ${seen.join(", ")}`).toBe(3);
+    // Searched again, Hamilton comes back in its own colour.
+    await chooseShow(page, "hamilton", "Hamilton");
+    expect(await colour("Hamilton")).toBe(seen[1]);
+  });
+
   test("a marked slot that holds another show asks before swapping", async ({ page }) => {
     test.skip(!LOCAL, "needs the sample schedule");
     await openPlanner(page);
