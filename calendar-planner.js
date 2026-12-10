@@ -6,7 +6,7 @@
 // fills the slot. Shows already in the plan elsewhere are marked in the lists (pop-up and day view),
 // and choosing one again asks for confirmation (the existing duplicate dialog). The show filter sits
 // at the top of the planner and covers the whole trip; "Change dates" is in the planner header.
-// The old day-by-day list stays as the second tab. Inlined by patch-calendar-planner.mjs (last).
+// The day-by-day tab (second) shows one day's slots the same way (10 Dec 2026). Inlined by patch-calendar-planner.mjs (last).
 (function(){
   const $=id=>document.getElementById(id);
   const SLOT_INFO={
@@ -192,20 +192,82 @@
     });
   }
 
+  // The shows of one slot of one day, as cards (the pop-up and the day-by-day view share it).
+  // removeId: id of the "Remove it" button for a saved choice the show filter now hides.
+  function slotListHtml(date,slot,removeId){
+    const i=SLOT_INFO[slot];
+    const list=entriesFor(date).filter(e=>sessionOf(e[1])===slot);
+    const ch=choices()[date]||{};
+    // A saved choice under this key that the filter now hides still needs a way to remove it.
+    let extra='';
+    if(ch[slot]&&!list.some(e=>e[0]===ch[slot].name&&e[1]===ch[slot].time))
+      extra=`<div class="pc-hidden-choice">Your choice <b>${esc(cleanShowTitle(ch[slot].name))}</b> · ${esc(ch[slot].time)} is hidden by the show filter. <button type="button" class="danger" id="${removeId}">Remove it</button></div>`;
+    return extra+(list.length?cards(list):`<div class="empty">No ${i.label.toLowerCase()} performances on this day for the shows you kept.</div>`);
+  }
   function renderPopupList(){
     if(!open)return;
     const {date,slot}=open,i=SLOT_INFO[slot];
     $('pcModalDate').textContent=fmt(date);
     $('pcModalTitle').textContent=`${i.icon} ${i.label}`;
     $('pcModalHint').textContent=i.hint+'. Choose one show for this slot; a show already in your plan is marked ★.';
-    const list=entriesFor(date).filter(e=>sessionOf(e[1])===slot);
-    const ch=choices()[date]||{};
-    // A saved choice under this key that the filter now hides still needs a way to remove it.
-    let extra='';
-    if(ch[slot]&&!list.some(e=>e[0]===ch[slot].name&&e[1]===ch[slot].time))
-      extra=`<div class="pc-hidden-choice">Your choice <b>${esc(cleanShowTitle(ch[slot].name))}</b> · ${esc(ch[slot].time)} is hidden by the show filter. <button type="button" class="danger" id="pcRemoveHidden">Remove it</button></div>`;
-    $('pcList').innerHTML=extra+(list.length?cards(list):`<div class="empty">No ${i.label.toLowerCase()} performances on this day for the shows you kept.</div>`);
+    $('pcList').innerHTML=slotListHtml(date,slot,'pcRemoveHidden');
     const rm=$('pcRemoveHidden');if(rm)rm.onclick=()=>{deselectChoice(slot)};
+  }
+
+  // ---- Day by day = one day of the calendar (10 Dec 2026, Yuval) ----
+  // The day-by-day tab shows the chosen day's slots, exactly as the calendar draws them. Pressing a
+  // slot shows that slot's shows in place, with "All slots" to go back; choosing a show goes back to
+  // the slots. The old Matinee / Evening lists stay in the page (other code fills and reads them)
+  // but are hidden.
+  let dbd=null; // {date, slot} of the slot list open in the day-by-day view
+  function ensureDbd(){
+    let box=$('dbd');if(box)return box;
+    const view=$('scheduleView'),sessions=view&&view.querySelector('.sessions');if(!sessions)return null;
+    box=document.createElement('div');box.id='dbd';box.className='dbd';
+    sessions.before(box);
+    view.classList.add('dbd-mode');
+    return box;
+  }
+  function renderDbd(){
+    const box=ensureDbd();if(!box)return;
+    const date=state.active,sub=$('scheduleView').querySelector('.day-head .small');
+    if(dbd&&dbd.date!==date)dbd=null;
+    // Drawn only while the tab is open, so the calendar's slot buttons are the only ones in the page.
+    if(!date||!state.start||!current()||!$('scheduleView').classList.contains('active')){box.innerHTML='';return}
+    if(!dbd){
+      if(sub)sub.textContent='Press a slot to see the shows playing then';
+      const loaded=!!(current().schedule&&Object.keys(current().schedule).length),any=(current().schedule[date]||[]).length;
+      let body;
+      if(!loaded)body='<div class="pc-empty-day">Loading…</div>';
+      else if(!any)body='<div class="pc-empty-day">No performances listed on this day</div>';
+      else body=slotsForDay(date,entriesFor(date)).map(s=>slotHtml(date,s)).join('');
+      box.innerHTML=`<div class="dbd-slots">${body}</div>${holidayLink(date)}`;
+      box.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>openDbdSlot(b.dataset.slot));
+      return;
+    }
+    const {slot}=dbd,i=SLOT_INFO[slot];
+    if(sub)sub.textContent='Choose one show for this slot';
+    box.innerHTML=`<div class="dbd-list-head"><button type="button" id="dbdBack" class="dbd-back" aria-label="Back to all slots of this day">← All slots</button><div><h3 id="dbdTitle">${i.icon} ${i.label}</h3><div class="small">${esc(i.hint)}. A show already in your plan is marked ★.</div></div></div><div id="dbdList">${slotListHtml(date,slot,'dbdRemoveHidden')}</div>`;
+    $('dbdBack').onclick=closeDbdSlot;
+    const rm=$('dbdRemoveHidden');if(rm)rm.onclick=()=>{deselectChoice(slot)};
+  }
+  function dbdScroll(){
+    const v=$('scheduleView'),h=v&&v.querySelector('.day-head');
+    if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:'start'});
+  }
+  function openDbdSlot(slot){
+    dbd={date:state.active,slot};
+    renderDay();
+    dbdScroll();
+    const b=$('dbdBack');if(b)b.focus({preventScroll:true});
+  }
+  function closeDbdSlot(){
+    if(!dbd)return;
+    const was=dbd;dbd=null;
+    renderDay();
+    dbdScroll();
+    const b=document.querySelector(`#dbd .pc-slot[data-slot="${was.slot}"]`);
+    if(b){b.focus({preventScroll:true});b.classList.add('pc-flash');setTimeout(()=>b.classList.remove('pc-flash'),1200)}
   }
   function openSlot(date,slot){
     open={date,slot};
@@ -231,11 +293,13 @@
   const prevRenderDay=renderDay;
   renderDay=function(...a){
     renderPopupList();
+    try{renderDbd()}catch(e){console.error(e)}
     const r=prevRenderDay.apply(this,a);
     try{
       markInPlan($('matineeList'),state.active);markInPlan($('eveningList'),state.active);
       if(open){markInPlan($('pcList'),open.date);markTight($('pcList'),open.date)}
       markTight($('matineeList'),state.active);markTight($('eveningList'),state.active);
+      if(dbd){markInPlan($('dbdList'),state.active);markTight($('dbdList'),state.active)}
       // Day-by-day summary: the extra Morning / Late choices.
       const ch=choices()[state.active]||{},line=(k,c)=>`<div class="pc-extra-choice">${SLOT_INFO[k].label}: <b data-show="${esc(c.name)}">${esc(cleanShowTitle(c.name))}</b>${kindPill(c.name)} · ${esc(c.time)}</div>`;
       if(ch.morning&&$('matineeChoice'))$('matineeChoice').insertAdjacentHTML('afterbegin',line('morning',ch.morning));
@@ -254,6 +318,7 @@
     tightOk=false;
     const r=prevCommit.call(this,name,time,...rest);
     closeSlot();
+    closeDbdSlot();
     return r;
   };
 
@@ -284,6 +349,8 @@
     $('calendarView').classList.remove('active');$('calendarTab').classList.remove('active');
     document.body.classList.toggle('pc-mode',p);
     try{localStorage.setItem('musicalPlannerView',p?'calendar':'schedule')}catch(e){}
+    dbd=null;
+    if(typeof state!=='undefined'&&state.start&&state.active)try{renderDay()}catch(e){}
     if(p)renderPlanCal();
   };
   $('planCalTab').onclick=()=>showTab('calendar');
@@ -292,10 +359,10 @@
   $('pcClose').onclick=closeSlot;
   $('pcOverlay').addEventListener('click',e=>{if(e.target===$('pcOverlay'))closeSlot()});
   document.addEventListener('keydown',e=>{
-    if(e.key!=='Escape'||!open)return;
+    if(e.key!=='Escape'||(!open&&!dbd))return;
     // Leave Escape to a dialog opened on top (duplicate / deselect confirmation).
     if([...document.querySelectorAll('.overlay:not(.hidden)')].some(o=>o.id!=='pcOverlay'))return;
-    closeSlot();
+    if(open)closeSlot();else if($('scheduleView').classList.contains('active'))closeDbdSlot();
   });
   let initial='calendar';try{initial=localStorage.getItem('musicalPlannerView')||'calendar'}catch(e){}
   showTab(initial);

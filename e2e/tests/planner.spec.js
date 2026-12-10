@@ -79,10 +79,15 @@ for (const city of CITIES) {
       await page.getByRole("button", { name: /^Resume my trip/ }).click();
       await expect(page.locator("button.pc-slot.filled")).toHaveCount(2, { timeout: SCHEDULE_WAIT });
 
-      // The other view shows the same choices.
+      // The other view shows the same choices. Day by day shows the day's slots first (10 Dec 2026);
+      // the chosen show's button is in the list of its slot.
       await page.locator("#scheduleTab").click();
       await expect(page.locator("#activeDateTitle")).toBeVisible();
-      await expect(page.locator("button.pick.selected").first()).toBeVisible();
+      const filled = page.locator("#dbd button.pc-slot.filled").first();
+      await expect(filled).toBeVisible();
+      await filled.click();
+      await expect(page.locator("#dbdList button.pick.selected").first()).toBeVisible();
+      await page.locator("#dbdBack").click();
       await page.locator("#planCalTab").click();
 
       // Finish.
@@ -155,6 +160,54 @@ for (const city of CITIES) {
     });
   });
 }
+
+// Day by day (Yuval, 10 Dec 2026): like one day of the calendar. The day's slots come first; pressing
+// a slot shows only that slot's shows, "All slots" goes back, and choosing a show fills the slot.
+test("day by day shows the day's slots first, then the shows of the slot pressed", async ({ page }) => {
+  await openPlanner(page, CITIES[0]);
+  await page.locator("#scheduleTab").click();
+  await expect(page.locator("#activeDateTitle")).toBeVisible();
+  await expect(page.locator('#dbd .pc-slot[data-slot="matinee"]')).toBeVisible();
+  await expect(page.locator('#dbd .pc-slot[data-slot="evening"]')).toBeVisible();
+  // No list of shows until a slot is pressed.
+  await expect(page.locator("#scheduleView .show-card").filter({ visible: true })).toHaveCount(0);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  expect(await fits(), "the day-by-day slots are wider than the screen").toBe(true);
+
+  // A slot: only its own shows, with a way back.
+  const evening = page.locator('#dbd button.pc-slot.empty[data-slot="evening"]');
+  await expect(evening).toContainText(/Choose · \d+ show/);
+  await evening.click();
+  await expect(page.locator("#dbdTitle")).toContainText("Evening");
+  await expect(page.locator("#dbd .pc-slot")).toHaveCount(0);
+  const cards = page.locator("#dbdList .show-card");
+  await expect(cards.first()).toBeVisible();
+  const times = await page.locator("#dbdList button.pick").evaluateAll(bs => bs.map(b => b.dataset.time));
+  for (const t of times) {
+    const [h, m] = t.split(":").map(Number);
+    expect(h * 60 + m, `${t} is not an evening time`).toBeGreaterThanOrEqual(18 * 60 + 30);
+    expect(h * 60 + m, `${t} is not an evening time`).toBeLessThan(21 * 60 + 30);
+  }
+  expect(await fits(), "the slot's list is wider than the screen").toBe(true);
+  await page.locator("#dbdBack").click();
+  await expect(page.locator("#dbdList")).toHaveCount(0);
+  await expect(page.locator('#dbd .pc-slot[data-slot="evening"]')).toBeVisible();
+
+  // Choosing a show fills the slot and goes back to the slots; the calendar shows it too.
+  await page.locator('#dbd button.pc-slot.empty[data-slot="evening"]').click();
+  const pick = page.locator("#dbdList button.pick:not([disabled]):not(.selected)").first();
+  const name = await pick.getAttribute("data-name");
+  await pick.click();
+  const tight = page.locator("#tightYes");
+  if (await tight.isVisible()) await tight.click();
+  await expect(page.locator("#dbdList")).toHaveCount(0);
+  await expect(page.locator('#dbd button.pc-slot.filled[data-slot="evening"]')).toBeVisible();
+  await page.locator("#planCalTab").click();
+  await expect(page.locator("button.pc-slot.filled")).toHaveCount(1);
+  expect(name).toBeTruthy();
+  await page.locator("#scheduleTab").click();
+  await expect(page.locator('#dbd button.pc-slot.filled[data-slot="evening"]')).toBeVisible();
+});
 
 test("changing city on the choose-dates screen changes the planner", async ({ page }) => {
   await page.goto("/#/plan");
