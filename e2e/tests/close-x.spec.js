@@ -138,7 +138,8 @@ test("site pages: a page opened in a new tab from the planner offers ✕ Close",
   // opened it instead. Either way the visitor is back where they were.
   const closed = page.waitForEvent("close", { timeout: 15_000 }).then(() => "closed", () => null);
   const back2 = page.waitForURL(`${baseURL}/london/`, { timeout: 15_000 }).then(() => "back", () => null);
-  await back.click();
+  // The tab may close while the click is still being reported; that is the expected result.
+  await back.click().catch(err => { if (!page.isClosed()) throw err; });
   const outcome = await Promise.race([closed, back2].map(p => p.then(v => v || new Promise(() => {})))
     .concat(new Promise(ok => setTimeout(() => ok("neither"), 16_000))));
   expect(outcome).not.toBe("neither");
