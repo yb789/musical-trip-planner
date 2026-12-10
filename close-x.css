@@ -1,0 +1,6 @@
+/* CLOSE_X: the ✕ in the top-right corner of every window (see close-x.js). It sticks to the top
+   of the screen while a long window is scrolled, so it never has to be looked for. */
+.modal>.mx-close{float:right;position:sticky;top:0;z-index:5;margin:-10px -10px 6px 12px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.modal>.mx-close:hover{background:#f3ede2}
+.modal>.mx-close:focus-visible{outline:3px solid var(--accent,#7c2d12);outline-offset:2px}
+@media (max-width:520px){.modal>.mx-close{margin:-12px -12px 6px 10px}}
