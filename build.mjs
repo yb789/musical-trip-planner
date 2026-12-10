@@ -35,6 +35,7 @@ const patches = [
   'patch-calendar-planner.mjs',
   'patch-planner-find.mjs',
   'patch-translate-no.mjs',
+  'patch-plan-reveal.mjs',
   'patch-close-x.mjs'
 ];
 
