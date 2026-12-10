@@ -34,7 +34,8 @@ const patches = [
   'patch-pwa.mjs',
   'patch-calendar-planner.mjs',
   'patch-planner-find.mjs',
-  'patch-translate-no.mjs'
+  'patch-translate-no.mjs',
+  'patch-close-x.mjs'
 ];
 
 for (const patch of patches) {
