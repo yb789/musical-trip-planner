@@ -15,7 +15,18 @@
   const box=$('pfBox'),input=$('pfInput'),out=$('pfResults'),list=$('pfList');
   if(!box||!input||!out||!list)return;
   const MAX=6,MAX_SHOWN=4;
-  const COLORS=['#e0457b','#1e88e5','#f29900','#8e44ad'];
+  // Each show searched gets its own colour, the next one round (10 Dec 2026, Yuval: "every
+  // show I search gets the same colour" — the first free colour was taken, and a show leaves the list
+  // once it is added, so the next search was pink again). A show keeps its colour if searched again.
+  const COLORS=['#e0457b','#1e88e5','#f29900','#8e44ad','#16a34a','#0d9488'];
+  const colorOf=new Map();let nextColor=0;
+  function colorFor(name){
+    if(colorOf.has(name))return colorOf.get(name);
+    let c=COLORS[nextColor%COLORS.length];
+    // never the same colour as a show still marked, when another is free
+    for(let i=0;i<COLORS.length&&shown.some(s=>s.color===c);i++)c=COLORS[++nextColor%COLORS.length];
+    nextColor++;colorOf.set(name,c);return c;
+  }
   const day=d=>fmt(d,{weekday:'short',day:'numeric',month:'short'});
   const squash=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,'');
   const track=(ev,show)=>{try{if(window.mtpTrack)window.mtpTrack(ev,{show})}catch(e){}};
@@ -142,7 +153,7 @@
   function pick(name){
     if(!shown.some(s=>s.name===name)){
       if(shown.length>=MAX_SHOWN)shown.shift(); // the oldest one makes room
-      shown.push({name,color:COLORS.find(c=>!shown.some(s=>s.color===c))||COLORS[0]});
+      shown.push({name,color:colorFor(name)});
     }
     input.value='';active=0;closeList();
     render();redraw();
