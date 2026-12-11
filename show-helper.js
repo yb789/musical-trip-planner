@@ -289,6 +289,60 @@
     if (field && typed) field.value = typed;
   }
 
+  // ---- "You already have a plan" (11 Dec 2026, Yuval: "if you have a plan, when you come in the app it will ask you
+  // before you get to the main screen ... do you want that plan or a new one") ----
+  // Shown once per visit (a new tab or a reopened app, not a reload), before the opening screen, when this browser
+  // has chosen performances saved. Past performances were already removed (index.html), so what is listed is
+  // still to come. Continue goes where the visit would have gone (the planner with the trip, or "Book your tickets"
+  // straight after leaving for a ticket site); a new plan asks first, then clears, then shows the opening screen.
+  const RESUME_SEEN = 'mtpVisitStarted';
+  // The planner's sessions, morning to late (MH_SESSIONS, added by patch-calendar-planner.mjs).
+  const SESSIONS = typeof MH_SESSIONS !== 'undefined' ? MH_SESSIONS : 'matinee evening'.split(' ');
+  function savedPlanLines() {
+    const out = [];
+    try {
+      for (const c of CITIES) {
+        const all = (state.choices && state.choices[c]) || {};
+        const shows = [];
+        for (const d of Object.keys(all).sort()) {
+          for (const slot of SESSIONS) {
+            const v = all[d] && all[d][slot];
+            if (v && v.name) shows.push({ d, slot, name: v.name, time: v.time || '' });
+          }
+        }
+        if (shows.length) out.push({ city: c, shows });
+      }
+    } catch {}
+    return out;
+  }
+  function savedTrip() {
+    try {
+      const t = JSON.parse(localStorage.getItem('musicalPlannerTrip') || 'null');
+      return t && CITIES.includes(t.city) && /^\d{4}-\d{2}-\d{2}$/.test(t.start || '') && /^\d{4}-\d{2}-\d{2}$/.test(t.end || '') ? t : null;
+    } catch { return null; }
+  }
+  const dayLabel = iso => { try { return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return iso; } };
+  function renderResume(confirming) {
+    const groups = savedPlanLines();
+    const trip = savedTrip();
+    const total = groups.reduce((n, g) => n + g.shows.length, 0);
+    const MAX = 6;
+    const plan = groups.map(g => {
+      const range = trip && trip.city === g.city ? ` · ${fmtDate(trip.start)}${trip.end !== trip.start ? ' – ' + fmtDate(trip.end) : ''}` : '';
+      const rows = g.shows.slice(0, MAX).map(x => `<li><span class="mh-resume-when">${h(dayLabel(x.d))}${x.time ? ' · ' + h(x.time) : ''}</span> <b translate="no">${h(x.name)}</b></li>`).join('');
+      const more = g.shows.length > MAX ? `<li class="mh-resume-more">and ${g.shows.length - MAX} more</li>` : '';
+      return `<div class="mh-resume-city"><div class="mh-resume-head"><b>${g.city === 'london' ? 'London · West End' : 'New York · Broadway'}</b>${h(range)}</div><ul>${rows}${more}</ul></div>`;
+    }).join('');
+    const actions = confirming
+      ? `<div class="mh-note mh-resume-confirm"><div><b>Start a new plan?</b> This removes the shows saved in this browser. Tickets you've already bought are with the ticket seller, so your tickets are not affected.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="resume-new-yes">Yes, start over</button><button type="button" class="mh-btn" data-act="resume-new-no">Keep my plan</button></div></div>`
+      : `<div class="mh-resume-actions"><button type="button" class="mh-btn primary" data-act="resume-go">Continue my plan</button><button type="button" class="mh-btn" data-act="resume-new">Start a new plan</button></div>`;
+    body.innerHTML = `<div class="mh-wrap mh-narrow mh-resume">
+      <div class="mh-center"><h1 id="mhTitle" class="mh-h1" tabindex="-1">You already have a plan</h1><p class="mh-sub">This browser saved ${total} chosen performance${total === 1 ? '' : 's'} from your last visit. Would you like to continue that plan, or start a new one?</p></div>
+      <div class="mh-resume-plan">${plan}</div>
+      ${actions}
+    </div>`;
+  }
+
   function renderQuiz() {
     const q = QUESTIONS[hs.step];
     const picked = q.multi ? vibesOf(hs.ans) : [hs.ans[q.key]];
@@ -411,8 +465,9 @@
     hs.screen = screen;
     overlay.classList.remove('hidden');
     document.body.classList.add('mh-open');
-    if (screen !== 'welcome') loadPrices(hs.city);
+    if (screen !== 'welcome' && screen !== 'resume') loadPrices(hs.city);
     if (screen === 'welcome') renderWelcome();
+    else if (screen === 'resume') renderResume(false);
     else if (screen === 'quiz') renderQuiz();
     else renderResults();
     focusTitle();
@@ -500,6 +555,19 @@
       renderWelcome();
     }
     else if (act === 'help') { hs.step = 0; location.hash = '#/helper'; }
+    // The "You already have a plan" screen (11 Dec 2026).
+    else if (act === 'resume-go') {
+      const go = window.mhContinueSavedPlan;
+      if (typeof go === 'function') go(() => goPlanner(state.city)); else goPlanner(state.city);
+    }
+    else if (act === 'resume-new') { renderResume(true); overlay.querySelector('[data-act="resume-new-yes"]')?.focus(); }
+    else if (act === 'resume-new-no') { renderResume(false); overlay.querySelector('[data-act="resume-go"]')?.focus(); }
+    else if (act === 'resume-new-yes') {
+      try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
+      try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
+      hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
+      show('welcome');
+    }
     else if (act === 'showresults') { hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; }
     else if (act === 'answer') {
       const q = QUESTIONS[hs.step];
@@ -544,7 +612,7 @@
     }
   });
   overlay.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && hs.screen && hs.screen !== 'welcome') { e.preventDefault(); location.hash = '#/start'; }
+    if (e.key === 'Escape' && hs.screen && hs.screen !== 'welcome' && hs.screen !== 'resume') { e.preventDefault(); location.hash = '#/start'; }
   });
 
   // ---------- routing ----------
@@ -682,6 +750,14 @@
       history.replaceState(null, '', location.pathname + (location.hash || '#/plan'));
     }
     if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#/start');
-    route();
+    // A new visit (not a reload in the same tab) that lands on the opening screen with a plan saved is asked
+    // first whether to continue it. booking-checklist.js waits for the answer (window.MH_RESUME_ASK).
+    let newVisit = false;
+    try { newVisit = !sessionStorage.getItem(RESUME_SEEN); sessionStorage.setItem(RESUME_SEEN, '1'); } catch {}
+    const r = location.hash.replace(/^#/, '');
+    if (newVisit && !CITIES.includes(linkCity) && (r === '' || r === '/' || r === '/start') && savedShowCount() > 0) {
+      window.MH_RESUME_ASK = true;
+      show('resume');
+    } else route();
   }
 })();
