@@ -142,3 +142,15 @@ body.mh-open{overflow:hidden}
 .mh-today-all:disabled{opacity:.7;cursor:default}
 .mh-today-more{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .mh-today-more a{color:var(--accent);font-weight:700}
+/* "You already have a plan" before the opening screen (11 Dec 2026) */
+.mh-resume-plan{display:flex;flex-direction:column;gap:12px}
+.mh-resume-city{border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow)}
+.mh-resume-head{font-size:15px;color:var(--muted);margin-bottom:6px}
+.mh-resume-head b{color:var(--ink);font:700 18px Georgia,serif}
+.mh-resume-city ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mh-resume-city li{font-size:15px;line-height:1.4}
+.mh-resume-when{display:inline-block;min-width:150px;color:var(--muted)}
+.mh-resume-more{color:var(--muted);font-style:italic}
+.mh-resume-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.mh-resume-actions .mh-btn{min-height:54px;min-width:220px;font-size:17px;font-weight:800;border-radius:14px}
+@media (max-width:760px){.mh-resume-actions{flex-direction:column}.mh-resume-actions .mh-btn{width:100%;min-width:0}.mh-resume-when{min-width:0;display:block}}

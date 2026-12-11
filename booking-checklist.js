@@ -262,10 +262,22 @@
     if(params.has('plan')||params.has('city')||window.MH_SHARED_PLAN)return; // shared plans and show-page links win
     const t=readTrip();
     if(!resumable(t))return;
-    if(t.booking&&Date.now()-(t.at||0)<BOOKING_RESUME_MS){
+    // While the opening question "You already have a plan" is on screen (show-helper.js, 11 Dec 2026), the
+    // visitor decides first: "Continue my plan" comes back here through window.mhContinueSavedPlan.
+    if(t.booking&&Date.now()-(t.at||0)<BOOKING_RESUME_MS&&!window.MH_RESUME_ASK){
       try{await resumeTrip(t,true)}catch(e){console.error(e)}
       return;
     }
     addResumeButton(t);
   })();
+
+  // "Continue my plan" on the opening question: the trip opens in the planner, or straight in "Book your
+  // tickets" when the visitor left for a ticket site from there in the last 6 hours (as reopening did before).
+  // With no trip to reopen, `fallback` opens the date dialog, which offers to keep the saved shows.
+  window.mhContinueSavedPlan=function(fallback){
+    const t=readTrip();
+    if(!resumable(t)){if(typeof fallback==='function')fallback();return}
+    if(location.hash!=='#/plan')location.hash='#/plan';
+    resumeTrip(t,!!t.booking&&Date.now()-(t.at||0)<BOOKING_RESUME_MS).catch(e=>console.error(e));
+  };
 })();
