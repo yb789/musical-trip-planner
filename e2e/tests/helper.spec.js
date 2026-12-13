@@ -297,7 +297,7 @@ test("a suggested show carries this week's lowest price, with where it was seen"
   await openResults(page, FAMILY);
   const card = name => page.locator("article.mh-show").filter({ has: page.locator(".mh-show-title", { hasText: new RegExp(`^${name}$`) }) });
   await expect(card("Paddington The Musical").locator(".mh-price b")).toHaveText("Tickets from £25");
-  await expect(card("Paddington The Musical").locator(".mh-price small")).toHaveText("lowest price seen on London Box Office this week");
+  await expect(card("Paddington The Musical").locator(".mh-price small")).toHaveText("lowest price seen this week; each seller sets its own");
   await expect(card("Wicked")).toHaveCount(1);
   await expect(card("Wicked").locator(".mh-price")).toHaveCount(0);
   await expect(card("The Lion King").locator(".mh-price")).toHaveCount(0);
@@ -320,7 +320,7 @@ test("with trip dates chosen, the price is the lowest one on those dates", async
   await expect(title(page)).toContainText("Your shortlist for London");
   const wicked = page.locator("article.mh-show").filter({ hasText: "Wicked" });
   await expect(wicked.locator(".mh-price b")).toHaveText("Tickets from £30");
-  await expect(wicked.locator(".mh-price small")).toHaveText("lowest price seen on London Box Office on your dates");
+  await expect(wicked.locator(".mh-price small")).toHaveText("lowest price seen on your dates; each seller sets its own");
   await expect(page.locator(".mh-footer button.mh-btn.primary")).toHaveText("See them in the planner →");
 });
 
