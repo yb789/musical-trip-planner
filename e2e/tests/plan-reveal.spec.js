@@ -129,7 +129,10 @@ test("the calendar fits a phone screen without sideways scrolling", async ({ pag
   await choose(page, "matinee");
   await choose(page, "evening");
   await page.locator("#finishBtn").click();
-  await page.locator("#prSkip").click();
+  // End the animation with a tap on the calendar, not "Skip": on a slow runner the animation can end by
+  // itself first, and Skip is then hidden (13 Dec 2026, Safari on CI). A tap works either way.
+  await page.locator("#finishConfirm .pr-day").first().click();
+  await expect(page.locator("#finishConfirm")).not.toHaveClass(/pr-playing/);
   const modal = page.locator("#finishOverlay .modal");
   const over = await modal.evaluate(m => m.scrollWidth - m.clientWidth);
   expect(over).toBeLessThanOrEqual(1);
