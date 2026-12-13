@@ -168,7 +168,7 @@
     const b = document.getElementById('pdfBtn');
     if (!b) return;
     if (on) { b.dataset.label = b.textContent; b.textContent = 'Preparing PDF…'; b.disabled = true; }
-    else { b.textContent = b.dataset.label || 'Export to PDF'; b.disabled = false; }
+    else { b.textContent = b.dataset.label || 'Save as PDF'; b.disabled = false; }
   }
 
   // ---- Preview before saving (2026-10-31, Yuval) ----
@@ -287,6 +287,6 @@
   document.getElementById('finishBtn')?.addEventListener('click', () => { loadLibs().catch(() => {}); });
   // The export panel text still mentions the print dialog; update it.
   document.querySelectorAll('#exportPanel .small').forEach(p => {
-    if (/print dialog/i.test(p.textContent)) p.textContent = 'Export to PDF shows a preview first; then download it (on phones: save or share it). Phones get a portrait page, computers landscape.';
+    if (/print dialog/i.test(p.textContent)) p.textContent = 'Save as PDF shows a preview first; then download it (on phones: save or share it). Phones get a portrait page, computers landscape.';
   });
 })();

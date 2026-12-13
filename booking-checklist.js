@@ -51,6 +51,10 @@
     return out;
   }
   function sellerLabel(s){return s.label||s.name}
+  // 13 Dec 2026 (UX review, batch A): a seller's name alone means little to a tourist, so the plan list
+  // says what the button does. The label sits in one <span>: the buttons are flex boxes, and a flex box
+  // drops the space between a text and a following element ("Continue toLondon Theatre Direct").
+  function sellerVerb(s){return s.label?'':(s.id==='seatplan'?'Compare on ':'Buy on ')}
 
   // ---- Chosen card: one small link instead of the big seller buttons ----
   window.mhBuyLinkHtml=function(c,d,session){
@@ -85,7 +89,7 @@
     const part=partOf(c,date);
     o.querySelector('.leave-modal').dataset.show=c.name;
     o.querySelector('#leaveShow').innerHTML=`<b data-show="${esc(c.name)}">${esc(title(c))}</b>${part?` · ${esc(part)}`:''}<br>${esc(fmt(date))} · ${esc(SESSION_LABEL[session]||'')} ${esc(c.time||'')}${venueOf(c)?`<br>${esc(venueOf(c))}`:''}`;
-    o.querySelector('#leaveSellers').innerHTML=list.map(s=>`<a class="ticket-link ${s.cls}" target="_blank" rel="noopener${s.sponsored?' sponsored':''}" href="${esc(s.url)}" data-seller="${esc(s.id)}">Continue to ${esc(sellerLabel(s))} ↗</a>`).join('');
+    o.querySelector('#leaveSellers').innerHTML=list.map(s=>`<a class="ticket-link ${s.cls}" target="_blank" rel="noopener${s.sponsored?' sponsored':''}" href="${esc(s.url)}" data-seller="${esc(s.id)}"><span>Continue to ${esc(sellerLabel(s))} ↗</span></a>`).join('');
     o.querySelectorAll('#leaveSellers a').forEach(a=>{a.addEventListener('click',()=>{
       lastLeave={city:state.city,date,session,seller:a.dataset.seller,at:Date.now()};
       setTimeout(closeLeave,50);
@@ -147,7 +151,7 @@
     for(const {d,session,c} of list){
       const booked=isBooked(c);const part=partOf(c,d);const price=booked?'':priceOf(c,d);
       const sl=booked?[]:sellers(c,d,'book');
-      const buy=sl.map(s=>`<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}">${esc(sellerLabel(s))} ↗</button>`).join('');
+      const buy=sl.map(s=>`<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"><span>${sellerVerb(s)}${esc(sellerLabel(s))} ↗</span></button>`).join('');
       let status;
       if(c.bookingReference)status=`<span class="book-badge">✓ Booked · ${esc(c.bookingReference)}${c.seat?` · Seat ${esc(c.seat)}`:''}</span><button type="button" class="book-confirm">Edit confirmation</button>`;
       else if(booked)status=`<span class="book-badge">✓ Booked</span><button type="button" class="book-confirm">Add confirmation</button><button type="button" class="book-undo">Undo</button>`;

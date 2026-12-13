@@ -40,7 +40,8 @@ test.describe("Christmas & New Year day pages", () => {
     // Boxing Day: title, both sessions in start-time order, finish times from the running time.
     expect(r.boxing).toContain("<title>West End Shows on Boxing Day 2026: Matinees, Evening Shows &amp; Finish Times</title>");
     expect(r.boxing).toContain("Saturday 26 December 2026");
-    expect(r.boxing).toContain("3 West End shows are listed on Boxing Day 2026 (Saturday 26 December 2026): 2 matinees and 2 evening performances.");
+    // 13 Dec 2026 (batch A wording): the summary says it counts performances, and that a show plays twice.
+    expect(r.boxing).toContain("3 West End shows play on Boxing Day 2026 (Saturday 26 December 2026), with 2 matinee performances and 2 evening performances (one show plays twice that day).");
     const section = (html, id) => (html.split(`id="${id}"`)[1] || "").split("</table>")[0];
     expect(section(r.boxing, "matinees")).toMatch(/Les Misérables[\s\S]*2:30 pm[\s\S]*Wicked[\s\S]*2:30 pm[\s\S]*5:15 pm/);
     expect(section(r.boxing, "evening")).toMatch(/Hamilton[\s\S]*7:30 pm[\s\S]*Wicked[\s\S]*7:30 pm[\s\S]*10:15 pm/);
@@ -116,9 +117,9 @@ test.describe("Christmas & New Year day pages", () => {
     expect(text(r.quiet)).toContain(`<li>${where}</li>`);
     expect(text(r.quiet)).toContain("<h3>Do Broadway shows play on New Year's Eve 2026?</h3>");
     expect(text(r.quiet)).toMatch(/<h3>Do Broadway shows play on New Year's Eve 2026\?<\/h3><p>Only a few\. Most Broadway shows do not play on New Year's Eve 2026: 2 of the 12 shows playing that week have a performance that day\. Nearly all of them play on Wednesday 30 December \(12 shows\) and Saturday 2 January \(12 shows\)\.<\/p>/);
-    expect(text(r.quiet)).toMatch(/<meta name="description" content="2 Broadway shows are listed on New Year's Eve 2026[^"]*Most Broadway shows do not play on New Year's Eve 2026/);
+    expect(text(r.quiet)).toMatch(/<meta name="description" content="2 Broadway shows play on New Year's Eve 2026[^"]*Most Broadway shows do not play on New Year's Eve 2026/);
     // The day's own list is still there, complete.
-    expect(text(r.quiet)).toContain("2 Broadway shows are listed on New Year's Eve 2026 (Thursday 31 December 2026): 2 matinees and 1 evening performance.");
+    expect(text(r.quiet)).toContain("2 Broadway shows play on New Year's Eve 2026 (Thursday 31 December 2026), with 2 matinee performances and 1 evening performance (one show plays twice that day).");
     // The same rule in London, in its own words.
     expect(text(r.london)).toContain("<li>Most West End shows do not play on New Year's Eve 2026: 1 of the 12 shows playing that week has a performance that day.</li>");
     // A day when most shows play (8 of 12) gets no such line; nor does a day with nothing on,

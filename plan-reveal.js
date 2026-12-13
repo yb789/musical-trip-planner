@@ -78,7 +78,7 @@
             (v?`<span class="pr-venue" translate="no">${esc(v)}</span>`:'')+
             (booked?'<span class="pr-booked">✓ Booked</span>':'')+`</div>`;
         }else if(k==='matinee'||k==='evening'){
-          slots+=`<div class="pr-free" data-slot="${k}">${info.icon} ${k==='matinee'?'Afternoon':'Evening'} free</div>`;
+          slots+=`<div class="pr-free" data-slot="${k}">${info.icon} ${k==='matinee'?'Matinee':'Evening'} free</div>`;
         }
       }
       html+=`<div class="pr-day" data-date="${d}" style="--d:${Math.round(i*dayStep)}ms">`+
