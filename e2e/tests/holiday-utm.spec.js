@@ -147,7 +147,8 @@ test.describe("utm_source in the visitor counter", () => {
     expect(r.text).toContain("LEFT JOIN src s ON s.day_hash = g.day_hash");
     expect(r.text).toContain("SELECT DISTINCT ON (day_hash) day_hash, ref FROM events");
     expect(r.text).toContain("ORDER BY day_hash, created_at");
-    expect(r.vals).toEqual(["2026-11-06T00:00:00Z", "2026-11-06T00:00:00Z"]);
+    // Three: since 14 Dec 2026 the query also reads which visitors opened a page (google-clicks.spec.js).
+    expect(r.vals).toEqual(["2026-11-06T00:00:00Z", "2026-11-06T00:00:00Z", "2026-11-06T00:00:00Z"]);
     // Yesterday: biggest first, our own links by their tracking name, no source = direct.
     expect(r.y).toContain("Ticket clicks by where the visitor came from: Direct / app (no source) 4 · Our link: fb-xmas-1 3 · Google 2 · Facebook 1.");
     // The last 30 days: every day added up.

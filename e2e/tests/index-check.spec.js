@@ -77,6 +77,8 @@ test.describe("nightly Google and Bing check", () => {
     const r = inSite(`import { pickPages, pickIndexNow, onGoogle, indexSummary, indexCheckLines } from "./lib/index-check.js";
       const S = "https://musicaltripplanner.com";
       const pages = pickPages(["a", "b", "c", "d"], new Map([["a", "2026-12-09T01:00:00Z"], ["c", "2026-12-01T01:00:00Z"]]), 3);
+      // A page that was not on Google at its last check goes before older pages that were (14 Dec 2026).
+      const offFirst = pickPages(["a", "b", "c", "d"], new Map([["a", "2026-12-09T01:00:00Z"], ["c", "2026-12-01T01:00:00Z"], ["d", "2026-11-30T01:00:00Z"]]), 3, new Set(["a"]));
       const now = Date.parse("2026-12-10T01:40:00Z");
       const entries = [
         { loc: "/london/wicked/", cf: "weekly", lastmod: "2026-12-04" },   // sent 6 Dec, unchanged: not sent
@@ -90,9 +92,10 @@ test.describe("nightly Google and Bing check", () => {
         [S + "/london/matinees/", "2026-12-08T01:40:00Z"], [S + "/new-york/matinees/", "2026-12-02T01:40:00Z"], [S + "/about/", "2026-12-01T01:40:00Z"]]);
       const off = { url: S + "/new-york/wanted/", coverage: "Discovered - currently not indexed", verdict: "NEUTRAL", checked: "2026-12-10" };
       const on = { url: S + "/london/wicked/", coverage: "Submitted and indexed", verdict: "PASS", checked: "2026-12-10" };
-      console.log(JSON.stringify({ pages, send: pickIndexNow(entries, sent, now), on: onGoogle(on), off: onGoogle(off),
+      console.log(JSON.stringify({ pages, offFirst, send: pickIndexNow(entries, sent, now), on: onGoogle(on), off: onGoogle(off),
         lines: indexCheckLines(indexSummary(null, [on, off], 150)), none: indexCheckLines(null) }));`);
     expect(r.pages).toEqual(["b", "d", "c"]);
+    expect(r.offFirst).toEqual(["b", "a", "d"]);
     expect(r.send).toEqual(["https://musicaltripplanner.com/london/hamilton/", "https://musicaltripplanner.com/london/new-show/", "https://musicaltripplanner.com/new-york/matinees/"]);
     expect(r.on).toBe(true);
     expect(r.off).toBe(false);
