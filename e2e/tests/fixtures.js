@@ -150,5 +150,14 @@ export function tripDates() {
   const start = new Date(); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() + 10);
   const end = new Date(start); end.setDate(end.getDate() + 2);
   if (end.getMonth() !== start.getMonth()) { start.setMonth(start.getMonth() + 1, 2); end.setTime(start.getTime()); end.setDate(end.getDate() + 2); }
+  // Not over Christmas or New Year (14 Dec 2026): on 24 Dec most West End shows have no evening
+  // performance, so the live-site test of the day-by-day view found no evening slot to choose. A trip
+  // touching 24 Dec – 1 Jan starts on 2 Jan instead, which is an ordinary week.
+  const md = d => (d.getMonth() + 1) * 100 + d.getDate();
+  const holiday = d => md(d) >= 1224 || md(d) <= 101;
+  if (holiday(start) || holiday(end)) {
+    start.setFullYear(start.getMonth() === 11 ? start.getFullYear() + 1 : start.getFullYear(), 0, 2);
+    end.setTime(start.getTime()); end.setDate(end.getDate() + 2);
+  }
   return { start, end };
 }
