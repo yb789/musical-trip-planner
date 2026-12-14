@@ -51,11 +51,14 @@ test.describe("closing-soon pages", () => {
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/closing-soon/</loc>`);
     }
     // Stranger Things closes 23 Dec in London (checked on 8 Dec 2026 against the show's own site and
-    // ATG; the June news said 27 Dec) and 3 Jan on Broadway (checked 5 Dec 2026, PR #139); Million Dollar Quartet's last London date in the guide is 6 Dec, the day
-    // after the fixed "today".
+    // ATG; the June news said 27 Dec) and 3 Jan on Broadway (checked 5 Dec 2026, PR #139). Father Christmas
+    // Needs a Wee! ends 24 Dec, 19 days after the fixed "today". A show marked closed is never listed, even
+    // when its last date is inside the window: Million Dollar Quartet ended 6 Dec (14 Dec 2026: this used
+    // to expect it listed for "tomorrow", which stopped the show data from marking it closed).
     expect(r.london.rows).toContainEqual({ id: "stranger-things-the-first-shadow", until: "2026-12-23", days: 18 });
     expect(r["new-york"].rows).toContainEqual({ id: "stranger-things-the-first-shadow", until: "2027-01-03", days: 29 });
-    expect(r.london.html).toMatch(/million-dollar-quartet\/" translate="no">Million Dollar Quartet<\/a>[\s\S]*?Sun 6 Dec 2026<\/td><td class="nw">tomorrow</);
+    expect(r.london.html).toMatch(/father-christmas-needs-a-wee\/" translate="no">Father Christmas Needs a Wee!<\/a>[\s\S]*?Thu 24 Dec 2026<\/td><td class="nw">in 3 weeks</);
+    expect(r.london.rows.map(x => x.id)).not.toContain("million-dollar-quartet");
     // The Lion King's "booking until" is a sales horizon, not a closing: never listed.
     expect(r.london.rows.map(x => x.id)).not.toContain("the-lion-king");
     expect(r.none).toBeNull();

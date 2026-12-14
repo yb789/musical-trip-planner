@@ -40,7 +40,7 @@ test("London Theatre Direct links are tracked through Impact, first on London sh
     console.log(JSON.stringify({
       hamilton: await renderShow("london", "hamilton", { fetchImpl: fetchFor("Hamilton"), now, seatPlanPage: null }),
       broadway: await renderShow("new-york", "hamilton", { fetchImpl: fetchFor("Hamilton"), now, seatPlanPage: null }),
-      without: await renderShow("london", "come-alive", { fetchImpl: fetchFor("Come Alive"), now, seatPlanPage: null }),
+      without: await renderShow("london", "million-dollar-quartet", { fetchImpl: fetchFor("Million Dollar Quartet"), now, seatPlanPage: null }),
       rules: {
         ok: ltdPage("london", { ltd: page }), ny: ltdPage("new-york", { ltd: page }), closed: ltdPage("london", { ltd: page, closed: true }),
         other: ltdPage("london", { ltd: "https://example.com/musical/x" }), query: ltdPage("london", { ltd: page + "?x=1" })
@@ -67,7 +67,8 @@ test("London Theatre Direct links are tracked through Impact, first on London sh
   expect((dates.match(/<span class="sellers"><a class="chip ltd"/g) || []).length).toBe(2);
   expect(r.hamilton).toContain('choose <span translate="no">London Theatre Direct</span>, SeatPlan or Ticketmaster.');
   // The privacy and terms pages already say some links are affiliate links; the seller is named there too.
-  // New York and a London show it doesn't sell: no London Theatre Direct anywhere on the page.
+  // New York and a closed London show (14 Dec 2026: was Come Alive, which LTD does sell): no London
+  // Theatre Direct anywhere on the page.
   expect(r.broadway).not.toContain("londontheatredirect");
   expect(r.broadway).not.toContain("London Theatre Direct");
   expect(r.without).not.toContain("londontheatredirect");
