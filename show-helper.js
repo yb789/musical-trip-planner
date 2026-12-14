@@ -30,13 +30,12 @@
     { key: 'known', q: 'Famous titles, or hidden gems?', opts: [
       ['classic', 'Famous titles', 'The big names most people have heard of'],
       ['new', 'Hidden gems', 'Lesser-known shows, many of them newer'],
-      ['either', 'Surprise me', 'A mix of both']] },
-    { key: 'count', q: 'How many shows are you planning to see?', opts: [
-      ['few', '1–2 shows', 'We’ll suggest 3 to choose from'],
-      ['some', '3–4 shows', 'We’ll suggest 5 to choose from'],
-      ['many', '5 or more', 'We’ll suggest 8 to choose from']] }
+      ['either', 'Surprise me', 'A mix of both']] }
+    // 14 Dec 2026: the fourth question ("How many shows are you planning to see?") is gone. It only set
+    // the length of the list, and the daily email showed visitors leaving before the end. The shortlist
+    // now shows the best matches (up to SHOW_FIRST) with a button for the rest.
   ];
-  const RESULT_COUNT = { few: 3, some: 5, many: 8 };
+  const SHOW_FIRST = 6, SHOW_MAX = 12, AT_LEAST = 3;
   const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', comedy: 'a comedy', dark: 'dark and gripping' };
   const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', comedy: 'Comedy', dark: 'Dark' };
   const AUD_PILL = { family: 'Family-friendly', teens: 'Teens and up', adults: 'Adults' };
@@ -144,14 +143,19 @@
     const city = (typeof state !== 'undefined' && CITIES.includes(state.city)) ? state.city : hs.city;
     return entryForName(city, name) || entryForName(city === 'london' ? 'broadway' : 'london', name);
   };
+  // The guide shows with a performance on the trip's own dates (14 Dec 2026: it used to take every show
+  // the schedule named, which could include one with no performance between the trip's first and last day).
   function liveKeys(city) {
     try {
       if (!state.start || !state.end) return null;
-      const shows = state.data?.[city]?.shows || [];
-      if (!shows.length) return null;
+      const sched = state.data?.[city]?.schedule;
+      if (!sched || !Object.keys(sched).length) return null;
       const set = new Set();
-      for (const s of shows) { const g = entryForName(city, s.name); if (g) set.add(g.id); }
-      return set;
+      for (const [date, list] of Object.entries(sched)) {
+        if (date < state.start || date > state.end) continue;
+        for (const e of list || []) { const g = e && entryForName(city, e[0]); if (g) set.add(g.id); }
+      }
+      return set.size ? set : null;
     } catch { return null; }
   }
   const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -165,7 +169,7 @@
     const live = liveKeys(city);
     if (live) return { list: guide(city).filter(g => kindOk(city, g) && live.has(g.id)), live: true };
     const t = todayISO();
-    return { list: guide(city).filter(g => kindOk(city, g) && g.status !== 'upcoming' && !(g.bookingUntil && g.bookingUntil < t)), live: false };
+    return { list: guide(city).filter(g => kindOk(city, g) && !g.closed && g.status !== 'upcoming' && !(g.bookingUntil && g.bookingUntil < t)), live: false };
   }
 
   // A number from the browser's seed and a show's id: the same order on every redraw, a different
@@ -186,44 +190,62 @@
     return g.bookingUntil >= t && g.bookingUntil <= lim ? g.bookingUntil : '';
   }
 
-  // Points per show from the answers. `fit` says what matched and `miss` what did not, in words
-  // for the "Why it fits" line. Shows level on points: a limited run about to end comes first, the
-  // rest in this browser's own order. (It used to be the alphabet, which kept Aladdin on most
-  // lists and The Book of Mormon off all of them.)
+  // Points per show from the answers (rewritten 14 Dec 2026, Yuval: the suggestions were "not always
+  // logical"). What changed:
+  // - The moods decide first. A show that has none of the chosen moods is never listed as a match; it can
+  //   only fill a short list, under its own heading ("Close, but not an exact match").
+  // - With two moods, the list takes turns between them, so "dark + comedy" no longer gives five comedies.
+  // - Adults-only shows are left out for children and teenagers (not just pushed down). With children, a
+  //   show pitched at teens and up is not a match either; it can only fill a short list.
+  // - Famous or hidden gem only orders shows within the same mood match.
+  // Shows level on points: a limited run about to end comes first, the rest in this browser's own order.
   function rank(city) {
     const a = hs.ans;
     const moods = vibesOf(a);
     const { list, live } = candidates(city);
-    const scored = list.map(g => {
+    const young = a.who === 'family' || a.who === 'teens';
+    const scored = list.filter(g => !(young && g.audience === 'adults')).map(g => {
       let score = 0; const fit = [], miss = [];
       const gv = g.vibes || [];
+      const hits = moods.filter(v => gv.includes(v));
       const other = gv.filter(v => !moods.includes(v)).map(v => VIBE_WHY[v])[0];
       for (const v of moods) {
-        if (gv.includes(v)) { score += 3; fit.push(VIBE_WHY[v]); }
-        else miss.push(`not ${VIBE_WHY[v]}${other ? ` (more ${other})` : ''}`);
+        if (gv.includes(v)) fit.push(VIBE_WHY[v]);
+        else if (moods.length === 1 || !hits.length) miss.push(`not ${VIBE_WHY[v]}${other ? ` (more ${other})` : ''}`);
       }
+      score += hits.length * 10;
       if (a.who === 'family') {
-        if (g.audience === 'adults') { score -= 10; miss.push('for adults'); }
-        else if (g.audience === 'family') { score += 3; fit.push('good for families'); }
-        else { score -= 1; miss.push('better for teens and up'); }
+        if (g.audience === 'family') { score += 4; fit.push('good for families'); }
+        else { score -= 4; miss.push('better for ages 12 and up'); }
       }
-      if (a.who === 'teens') {
-        if (g.audience === 'adults') { score -= 6; miss.push('for adults: check the age guidance'); }
-        else if (g.audience === 'teens') { score += 1; fit.push('pitched at teens and up'); }
-      }
-      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'comedy')) { score += 1; fit.push('fun to share'); }
-      if (a.known === 'classic') { if (g.familiar) { score += 2; fit.push('a famous title'); } else miss.push('less well known'); }
-      if (a.known === 'new') { if (!g.familiar) { score += 2; fit.push('a hidden gem'); } else miss.push('a famous title, not a hidden gem'); }
-      return { g, score, fit, miss, why: fit, soon: endsSoon(g), order: mix(hs.seed, g.id) };
+      if (a.who === 'teens' && g.audience === 'teens') { score += 1; fit.push('pitched at teens and up'); }
+      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'comedy' || v === 'spectacle')) { score += 1; fit.push('fun to share'); }
+      if (a.known === 'classic') { if (g.familiar) { score += 3; fit.push('a famous title'); } else miss.push('less well known'); }
+      if (a.known === 'new') { if (!g.familiar) { score += 3; fit.push('a hidden gem'); } else miss.push('a famous title, not a hidden gem'); }
+      return { g, score, hits, fit, miss, soon: endsSoon(g), order: mix(hs.seed, g.id) };
     });
     scored.sort((x, y) => y.score - x.score || (x.soon || '9').localeCompare(y.soon || '9') || x.order - y.order || x.g.title.localeCompare(y.g.title));
-    return { items: scored.slice(0, RESULT_COUNT[a.count] || 5), live, total: list.length };
+    // A match has one of the moods and, for a family, suits children. The rest can only fill a short list.
+    const isMatch = x => x.hits.length > 0 && !(a.who === 'family' && x.g.audience !== 'family');
+    const matches = scored.filter(isMatch);
+    // Two moods: shows with both first, then one from each mood in turn (each in points order).
+    let ordered = matches;
+    if (moods.length === 2) {
+      const both = matches.filter(x => x.hits.length === 2);
+      const lanes = moods.map(m => matches.filter(x => x.hits.length === 1 && x.hits[0] === m));
+      ordered = [...both];
+      while (lanes[0].length || lanes[1].length) for (const l of lanes) if (l.length) ordered.push(l.shift());
+    }
+    const close = scored.filter(x => !isMatch(x)).slice(0, Math.max(0, AT_LEAST - ordered.length));
+    for (const x of close) x.close = true;
+    const limit = hs.more ? SHOW_MAX : SHOW_FIRST;
+    return { items: [...ordered.slice(0, limit), ...close], more: Math.max(0, Math.min(SHOW_MAX, ordered.length) - limit), exact: ordered.length, live, total: list.length };
   }
   // One line per show: everything matched, or what matched and what did not.
   function whyLine(x, city) {
-    if (!x.fit.length && !x.miss.length) return `a popular pick in ${cityName(city)}`;
+    if (!x.fit.length && !x.miss.length) return `one of the musicals playing in ${cityName(city)}`;
     if (!x.miss.length) return `matches all your answers: ${x.fit.join(', ')}`;
-    if (!x.fit.length) return `a popular pick in ${cityName(city)}, though ${x.miss.join(', ')}`;
+    if (!x.fit.length) return `${x.miss.join(', ')}`.replace(/^./, c => c.toUpperCase());
     return `${x.fit.join(', ')}. But ${x.miss.join(', ')}`;
   }
 
@@ -267,7 +289,7 @@
       <h2 class="mh-q">What would you like to do?</h2>
       <div class="mh-paths">
         <button type="button" class="mh-card" data-act="know"><span class="mh-icon">${ICON_CAL}</span><span class="mh-card-title">I know what I want to see</span><span class="mh-card-text">Pick your dates and choose a matinee and an evening show for each day.</span><span class="mh-card-cta">Go to the planner →</span></button>
-        <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 1 minute</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 4 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
+        <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 30 seconds</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 3 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
       </div>
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
@@ -348,12 +370,13 @@
     const picked = q.multi ? vibesOf(hs.ans) : [hs.ans[q.key]];
     const pct = Math.round(((hs.step + 1) / QUESTIONS.length) * 100);
     const last = hs.step === QUESTIONS.length - 1;
-    const hint = q.multi ? 'Pick one or two, then press Next' : last ? 'Tap an answer to see your shows' : 'Tap an answer to go to the next question';
+    const hint = last ? 'Tap an answer to see your shows' : 'Tap an answer to go to the next question';
     body.innerHTML = `<div class="mh-wrap mh-narrow">
       <div class="mh-progress"><div class="mh-progress-row"><span>Question ${hs.step + 1} of ${QUESTIONS.length}</span><span>${cityName(hs.city)}</span></div><div class="mh-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div></div>
-      <div><h2 id="mhTitle" class="mh-h2" tabindex="-1">${h(q.q)}</h2>${q.multi ? '<p class="mh-sub">Pick one or two.</p>' : ''}</div>
+      <div><h2 id="mhTitle" class="mh-h2" tabindex="-1">${h(q.q)}</h2>${q.multi ? '<p class="mh-sub">Pick one or two. A second pick moves on by itself.</p>' : ''}</div>
       <div class="mh-options">${q.opts.map(o => `<button type="button" class="mh-option" data-act="answer" data-val="${o[0]}" aria-pressed="${picked.includes(o[0])}"><b>${h(o[1])}</b><span>${h(o[2])}</span></button>`).join('')}</div>
-      <div class="mh-row"><button type="button" class="mh-btn" data-act="back">← Back</button><p class="small">${hint}</p>${q.multi ? `<button type="button" class="mh-btn primary" data-act="next"${picked.length ? '' : ' disabled'}>Next →</button>` : ''}</div>
+      ${q.multi ? `<div class="mh-next-bar${picked.length ? ' ready' : ''}"><button type="button" class="mh-btn primary mh-next" data-act="next"${picked.length ? '' : ' disabled'}>Next →</button><span class="small" aria-live="polite">${picked.length ? `${h(picked.map(v => VIBE_PILL[v]).join(' + '))} chosen` : 'Tap one or two moods'}</span></div>` : ''}
+      <div class="mh-row"><button type="button" class="mh-btn" data-act="back">← Back</button>${q.multi ? '' : `<p class="small">${hint}</p>`}</div>
     </div>`;
   }
 
@@ -435,7 +458,7 @@
 
   function renderResults() {
     const trip = tripPrices(hs.city) || {}, week = weekPrices[hs.city] || {};
-    const { items, live } = rank(hs.city);
+    const { items, live, more, exact } = rank(hs.city);
     const basis = [WHO_LBL[hs.ans.who], vibesOf(hs.ans).map(v => VIBE_WHY[v]).join(' + '), KNOWN_LBL[hs.ans.known]].filter(Boolean).join(' · ');
     const planning = (() => { try { return !!(state.start && state.end); } catch { return false; } })();
     const hearted = items.filter(x => hs.hearts.has(x.g.id)).length;
@@ -444,18 +467,20 @@
     const scope = live ? `Only shows playing between ${h(fmtDate(state.start))} and ${h(fmtDate(state.end))} are included.` : 'Pick your dates next and the planner will show which days each one is playing.';
     body.innerHTML = `<div class="mh-wrap">
       <div class="mh-row"><div><h2 id="mhTitle" class="mh-h2" tabindex="-1">Your shortlist for ${cityName(hs.city)}</h2><p class="mh-sub">Based on: ${h(basis)}. Tap <b>Keep</b> on the ones you like, or carry on with all of them.</p></div><button type="button" class="mh-btn" data-act="retake">Change answers</button></div>
-      ${items.length ? `<div class="mh-grid">${items.map(x => {
+      ${items.length && !exact ? `<div class="mh-note mh-close-note" id="mhNoExact"><div><b>No musical ${live ? 'on your dates ' : ''}matches all of that.</b> Here are the closest ones. Try another mood with <b>Change answers</b>.</div></div>` : ''}
+      ${items.length ? `<div class="mh-grid">${items.map((x, i) => {
         const g = x.g;
+        const head = x.close && exact && !items[i - 1]?.close ? `<h3 class="mh-close-h">Close, but not an exact match</h3>` : '';
         const on = hs.hearts.has(g.id);
         const pills = [AUD_PILL[g.audience], ...(g.vibes || []).map(v => VIBE_PILL[v]), g.runtime].filter(Boolean);
         const meta = g.limitedRun && g.dates ? `<div class="mh-meta">Limited run · ${h(g.dates)}</div>` : '';
-        return `<article class="mh-show${on ? ' on' : ''}"><div class="mh-show-head"><div><div class="mh-show-title">${h(g.title)}</div><div class="mh-show-venue">${h(g.venue)}</div></div><button type="button" class="mh-heart" data-act="heart" data-id="${h(g.id)}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Keep'} ${h(g.title)} ${on ? 'from' : 'on'} your shortlist">${heart(on)}<span>${on ? 'Keeping' : 'Keep'}</span></button></div>
+        return `${head}<article class="mh-show${on ? ' on' : ''}${x.close ? ' mh-close' : ''}"><div class="mh-show-head"><div><div class="mh-show-title">${h(g.title)}</div><div class="mh-show-venue">${h(g.venue)}</div></div><button type="button" class="mh-heart" data-act="heart" data-id="${h(g.id)}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Keep'} ${h(g.title)} ${on ? 'from' : 'on'} your shortlist">${heart(on)}<span>${on ? 'Keeping' : 'Keep'}</span></button></div>
           <div class="mh-pills">${pills.map(p => `<span class="pill">${h(p)}</span>`).join('')}</div>
           <p class="mh-blurb">${h(g.blurb)}</p>
           <div class="mh-why"><b>Why it fits:</b> ${h(whyLine(x, hs.city))}.</div>${meta}
           <div class="mh-tix-row">${trip[g.id] || week[g.id] ? `<div class="mh-price"><b>Tickets from ${h(trip[g.id] ? trip[g.id].from : week[g.id])}</b><small>lowest price seen ${trip[g.id] ? 'on your dates' : 'this week'}; each seller sets its own</small></div>` : ''}<a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
           <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(g.listen || g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></article>`;
-      }).join('')}</div>` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
+      }).join('')}</div>${more ? `<p class="mh-more-row"><button type="button" class="mh-btn" data-act="more">Show ${more} more ${more === 1 ? 'match' : 'matches'}</button></p>` : ''}` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
       <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${autoKinds.length ? `<span id="mhAutoKinds">From your answers, ${h(autoKinds.join(' and '))} will also be ticked in your planner; you can untick ${autoKinds.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
       <div class="mh-footer"><div><b>${hearted ? `Keeping ${hearted} of ${items.length}` : 'None picked yet'}</b> <span class="small">${hearted ? '· only these are marked ♥ in the planner' : `· all ${items.length} will be marked ♥ in the planner`}</span></div><button type="button" class="mh-btn primary" data-act="plan"${items.length ? '' : ' disabled'}>${planning ? `See ${planN === 1 ? 'it' : 'them'} in the planner →` : 'Choose my dates →'}</button></div>
     </div>`;
@@ -518,7 +543,7 @@
   let advanceTimer = null;
   function advance() {
     if (hs.step < QUESTIONS.length - 1) { hs.step++; track(`helper_q${hs.step + 1}`); renderQuiz(); focusTitle(); }
-    else { hs.hearts = new Set(hs.short[hs.city]); track('helper_results'); location.hash = '#/helper/results'; }
+    else { hs.hearts = new Set(hs.short[hs.city]); hs.more = false; track('helper_results'); location.hash = '#/helper/results'; }
   }
   overlay.addEventListener('click', e => {
     const tix = e.target.closest('a[data-tix]');
@@ -573,12 +598,17 @@
       const q = QUESTIONS[hs.step];
       if (q.multi) {
         // Tap to switch a mood on or off; a third choice replaces the earliest one. Next moves on.
+        // 14 Dec 2026: on a phone the Next button was below the screen, and the first question moves on
+        // with a tap, so a tap here seemed to do nothing. Now Next stays in view, and a second mood moves on.
         let v = vibesOf(hs.ans);
-        v = v.includes(b.dataset.val) ? v.filter(x => x !== b.dataset.val) : [...v, b.dataset.val].slice(-q.multi);
+        const adding = !v.includes(b.dataset.val);
+        v = adding ? [...v, b.dataset.val].slice(-q.multi) : v.filter(x => x !== b.dataset.val);
         if (v.length) hs.ans[q.key] = v; else delete hs.ans[q.key];
         persist();
         renderQuiz();
         overlay.querySelector(`.mh-option[data-val="${b.dataset.val}"]`)?.focus();
+        clearTimeout(advanceTimer);
+        if (adding && v.length === q.multi) advanceTimer = setTimeout(advance, 450);
         return;
       }
       hs.ans[q.key] = b.dataset.val;
@@ -593,7 +623,8 @@
       if (hs.step > 0) { hs.step--; renderQuiz(); focusTitle(); }
       else location.hash = '#/start';
     }
-    else if (act === 'retake') { hs.step = 0; location.hash = '#/helper'; }
+    else if (act === 'retake') { hs.step = 0; hs.more = false; location.hash = '#/helper'; }
+    else if (act === 'more') { hs.more = true; renderResults(); overlay.querySelectorAll('.mh-grid .mh-heart')[SHOW_FIRST]?.focus(); }
     else if (act === 'heart') {
       const id = b.dataset.id;
       hs.hearts.has(id) ? hs.hearts.delete(id) : hs.hearts.add(id);
@@ -619,7 +650,7 @@
   function route() {
     const r = location.hash.replace(/^#/, '');
     if (r === '/helper/results') {
-      if (!hs.ans.vibe || !hs.ans.count) { hs.step = 0; return show('quiz'); }
+      if (!hs.ans.vibe || !hs.ans.who || !hs.ans.known) { hs.step = 0; return show('quiz'); }
       return show('results');
     }
     if (r === '/helper') { if (hs.screen !== 'quiz' && hs.step === 0) track('helper_start'); return show('quiz'); }
@@ -683,7 +714,7 @@
         <button type="button" data-bact="edit">Edit shortlist</button>
         <button type="button" data-bact="clear">Remove shortlist</button></div></div>
       <div class="mh-banner-chips">${entries.map(g => `<span class="mh-chip${live && !live.has(g.id) ? ' off' : ''}">${h(g.title)}</span>`).join('')}</div>
-      ${missing.length ? `<div class="small">${missing.map(g => h(g.title)).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} playing on your dates.</div>` : '<div class="small">Shortlisted shows are marked ♥ in the musicals list and in each day’s performances.</div>'}`;
+      ${missing.length ? `<div class="small">${missing.map(g => h(g.title)).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} playing on your dates.${vibesOf(hs.ans).length && hs.ans.who ? ` <button type="button" class="mh-swap" data-bact="swap">Swap for matches that are playing</button>` : ''}</div>` : '<div class="small">Shortlisted shows are marked ♥ in the musicals list and in each day’s performances.</div>'}`;
   }
   function onBannerClick(e) {
     const b = e.target.closest('[data-bact]');
@@ -694,6 +725,18 @@
     else if (act === 'all') { for (const s of shows) state.excluded[state.city].delete(s.name); }
     else if (act === 'edit') { hs.city = state.city; hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; return; }
     else if (act === 'clear') { hs.short[state.city] = []; persist(); }
+    // 14 Dec 2026: the shortlist is made before the dates are chosen, so some shows on it may not play on the
+    // trip. This swaps those for the next best matches from the same answers that do play on the dates.
+    else if (act === 'swap') {
+      const live = liveKeys(state.city);
+      if (!live) return;
+      const ids = hs.short[state.city] || [];
+      const keep = ids.filter(id => live.has(id));
+      hs.city = state.city;
+      const add = rank(state.city).items.map(x => x.g.id).filter(id => !keep.includes(id)).slice(0, ids.length - keep.length);
+      hs.short[state.city] = [...keep, ...add];
+      persist();
+    }
     try { save(); } catch {}
     refreshPlanner();
   }

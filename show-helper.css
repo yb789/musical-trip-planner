@@ -154,3 +154,16 @@ body.mh-open{overflow:hidden}
 .mh-resume-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .mh-resume-actions .mh-btn{min-height:54px;min-width:220px;font-size:17px;font-weight:800;border-radius:14px}
 @media (max-width:760px){.mh-resume-actions{flex-direction:column}.mh-resume-actions .mh-btn{width:100%;min-width:0}.mh-resume-when{min-width:0;display:block}}
+
+/* 14 Dec 2026: the mood question's Next button sits right under the moods and stays in view on a phone
+   (it used to be below the screen, so a tap on a mood seemed to do nothing). */
+.mh-next-bar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px -4px 0;padding:12px 4px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 14px)}
+.mh-next-bar .mh-next{min-height:50px;min-width:160px;font-size:17px}
+.mh-next-bar .small{margin:0;color:var(--muted)}
+.mh-next-bar.ready .small{color:var(--green);font-weight:700}
+/* Shows that match none of the moods chosen: only to fill a short list, under their own heading. */
+.mh-close-h{grid-column:1/-1;margin:8px 0 0;font:700 18px/1.3 Georgia,serif;color:var(--muted)}
+.mh-show.mh-close{background:#fbf9f5;box-shadow:none}
+.mh-more-row{margin:0;text-align:center}
+.mh-swap{margin-left:6px;min-height:36px;padding:0 12px;border-radius:10px;font-weight:700;background:#fff;border:1px solid var(--accent);color:var(--accent)}
+@media (max-width:760px){.mh-next-bar .mh-next{flex:1 1 100%}}
