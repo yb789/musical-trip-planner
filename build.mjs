@@ -37,7 +37,8 @@ const patches = [
   'patch-translate-no.mjs',
   'patch-plan-reveal.mjs',
   'patch-close-x.mjs',
-  'patch-wording.mjs'
+  'patch-wording.mjs',
+  'patch-planner-top.mjs'
 ];
 
 for (const patch of patches) {

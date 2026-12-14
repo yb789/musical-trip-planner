@@ -22,7 +22,7 @@ const iosMarker = 'id="ios-install-script"';
 if (!s.includes(iosMarker)) {
   const at = s.indexOf('</head>');
   if (at < 0) { console.error('patch-pwa: </head> not found'); process.exit(1); }
-  s = s.slice(0, at) + `<script ${iosMarker} defer src="/ios-install.js?v=1"></script>\n` + s.slice(at);
+  s = s.slice(0, at) + `<script ${iosMarker} defer src="/ios-install.js?v=2"></script>\n` + s.slice(at);
 }
 
 const aboutLink = '<a href="/about/">About us &amp; contact</a></section>';
