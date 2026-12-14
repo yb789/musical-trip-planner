@@ -225,6 +225,8 @@ test("share a plan: the link opens the same plan for someone else", async ({ pag
   await openPlanner(page, CITIES[0]);
   const show = await chooseShow(page, "evening");
   const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/plan" && r.request().method() === "POST");
+  // Share plan sits in the trip bar's "⋯" menu since 14 Dec 2026 (UX review, batch B).
+  await page.locator("#ptMoreBtn").click();
   await page.locator("#shareBtn").click();
   const res = await created;
   expect([200, 201]).toContain(res.status());

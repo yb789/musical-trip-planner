@@ -4,7 +4,10 @@
 // saying how, at the top of the planner and of every site page:
 //   - only on iPhone / iPad (iPadOS also reports itself as "Macintosh", with a touch screen);
 //   - never when the site is already running from the home screen;
-//   - "Not now" hides it for 30 days on that device (localStorage; if storage is blocked, for this page only).
+//   - "Not now" hides it for 30 days on that device (localStorage; if storage is blocked, for this page only);
+//   - not on a first visit (UX review of 10 Dec 2026, finding 18: it took the top of the planner before
+//     the person knew whether they liked the site). It shows from the second visit (a new tab or a
+//     reopened browser; a reload is the same visit), or as soon as the saved plan holds a chosen show.
 // The tip sits in the page's normal flow (not fixed), so it never covers buttons such as "Go to planner".
 (function () {
   if (window.mtpIosInstall) return;
@@ -21,6 +24,30 @@
     var hiddenAt = Number(localStorage.getItem(KEY));
     if (hiddenAt && Date.now() - hiddenAt < DAYS * 864e5) return;
   } catch (e) { /* storage blocked: show the tip */ }
+  if (!wanted()) return;
+
+  // Second visit or later, or a show already chosen in the planner.
+  function wanted() {
+    try {
+      var VISITS = 'mtp_ios_visits';
+      var visits = Number(localStorage.getItem(VISITS)) || 0;
+      if (!sessionStorage.getItem(VISITS)) {
+        visits += 1;
+        localStorage.setItem(VISITS, String(visits));
+        sessionStorage.setItem(VISITS, '1');
+      }
+      if (visits >= 2) return true;
+      var plan = JSON.parse(localStorage.getItem('musicalPlannerLive') || 'null');
+      var all = plan && plan.choices ? plan.choices : {};
+      for (var city in all) {
+        for (var day in all[city]) {
+          var c = all[city][day] || {};
+          for (var slot in c) if (c[slot]) return true;
+        }
+      }
+      return false;
+    } catch (e) { return true; /* storage blocked: as before */ }
+  }
 
   // Safari's Share symbol: a box with an arrow pointing up.
   var shareIcon = '<svg aria-hidden="true" width="15" height="18" viewBox="0 0 15 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +

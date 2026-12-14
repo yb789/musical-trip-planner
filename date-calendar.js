@@ -268,14 +268,19 @@
     const short = d => fmt(d, { day: 'numeric', month: 'short' });
     if (!active.start) {
       hint.className = 'picker-hint step-start';
-      hint.innerHTML = '<span class="picker-step">1</span><span id="pickerHintText">Click your <b>start</b> date</span>';
+      hint.innerHTML = `<span class="picker-step">1</span><span id="pickerHintText">${tapWord()} your <b>start</b> date</span>`;
     } else if (!active.end) {
       hint.className = 'picker-hint step-end';
-      hint.innerHTML = `<span class="picker-step">2</span><span id="pickerHintText">Now click your <b>end</b> date <small>(start: ${short(active.start)})</small></span>`;
+      hint.innerHTML = `<span class="picker-step">2</span><span id="pickerHintText">Now ${tapWord().toLowerCase()} your <b>end</b> date <small>(start: ${short(active.start)})</small></span>`;
     } else {
       hint.className = 'picker-hint step-done';
-      hint.innerHTML = `<span class="picker-step">✓</span><span id="pickerHintText"><b>${short(active.start)} – ${short(active.end)}</b> in <b>${CITY_INFO[pickedCity()].name}</b> selected — press Continue, or click a date to start over</span>`;
+      hint.innerHTML = `<span class="picker-step">✓</span><span id="pickerHintText"><b>${short(active.start)} – ${short(active.end)}</b> in <b>${CITY_INFO[pickedCity()].name}</b> selected — press Continue, or ${tapWord().toLowerCase()} a date to start over</span>`;
     }
+  }
+
+  // "Tap" on a touch screen, "Click" with a mouse (UX review of 10 Dec 2026, finding 7).
+  function tapWord() {
+    return window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Tap' : 'Click';
   }
 
   function chooseDate(date) {

@@ -47,9 +47,11 @@ mustReplace(
 
 // 3b. (2026-10-30, Yuval) The chosen card's red button shows only "✕" instead of "Deselect ✕".
 //     Cards with several start times keep the time on the chosen button ("19:00 ✕").
+//     (2026-12-14, UX review batch B) It is now a quiet grey "✕ Remove", so "Buy tickets" is the
+//     strongest button on a chosen show (booking-checklist.css).
 mustReplace(
   "\">${o?'Deselect ✕':(multi?esc(t):'Choose')}</button>",
-  "\"${o?' aria-label=\"Deselect this performance\"':''}>${o?(multi?esc(t)+' ✕':'✕'):(multi?esc(t):'Choose')}</button>",
+  "\"${o?' aria-label=\"Remove '+(multi?esc(t)+' ':'')+'from your plan\"':''}>${o?(multi?esc(t)+' ✕':'✕ Remove'):(multi?esc(t):'Choose')}</button>",
   'deselect label'
 );
 

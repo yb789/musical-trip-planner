@@ -1,7 +1,7 @@
 /* Book your tickets (patch-booking-checklist.mjs) */
 /* Chosen card: small link instead of the big seller buttons. */
-.card-links .buy-link{display:inline-flex;align-items:center;gap:4px;min-height:34px;margin:0;padding:6px 12px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font-size:13px;font-weight:800;cursor:pointer}
-.card-links .buy-link:hover{background:var(--accent);color:#fff}
+.card-links .buy-link{display:inline-flex;align-items:center;gap:4px;min-height:40px;margin:0;padding:8px 16px;border:1px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(122,40,20,.25)}
+.card-links .buy-link:hover{background:#6f1c10;border-color:#6f1c10;color:#fff}
 .card-links .buy-hint{font-size:12px;color:var(--muted);align-self:center}
 .card-links .card-booked{display:inline-flex;align-items:center;font-size:12px;font-weight:800;color:var(--green)}
 .card-links{align-items:center}
@@ -51,8 +51,11 @@
 .book-toast .book-toast-no,.book-toast .book-toast-close{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
 @media(max-width:560px){.book-actions{justify-content:flex-start;width:100%}.book-actions .book-seller,.book-actions .book-mark{flex:1 1 auto}}
 
-/* Chosen card: the red button is just the cross (2026-10-30). */
-.show-card:not(.multi) .pick.selected{min-width:46px;font-size:20px;line-height:1;font-weight:800;padding-left:12px;padding-right:12px}
+/* Chosen card: the remove button (2026-10-30: just the cross). 14 Dec 2026, UX review batch B: a quiet
+   grey "✕ Remove", so the solid "Buy tickets" above it is what the eye goes to. */
+.show-card .pick.selected{background:transparent;border-color:var(--line);color:var(--muted);font-weight:700;box-shadow:none}
+.show-card .pick.selected:hover{background:#f3ece2;border-color:#cdbfae;color:var(--ink,#1d1a16)}
+.show-card:not(.multi) .pick.selected{min-width:0;min-height:36px;font-size:13px;line-height:1;padding:6px 12px}
 
 /* Header link back to the start screen (2026-11-28). */
 .home-link{display:inline-block;margin:0 0 10px;padding:5px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#f3d48a;font-weight:700;font-size:14px;text-decoration:none}
