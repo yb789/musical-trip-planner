@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, tripDates, planFromStart, START_TITLE, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
@@ -22,14 +22,7 @@ test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
 async function openPlanner(page, city) {
   await page.goto("/");
   await page.getByRole("button", { name: city.startButton, exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  await expect(page.locator("#continueBtn")).toContainText(city.area);
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await page.locator("#continueBtn").click();
+  await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
 }
 
@@ -124,7 +117,7 @@ for (const city of CITIES) {
 test("Help me choose: suggested shows are marked", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "London · West End", exact: true }).click();
-  await page.locator("button.mh-card.mh-feature").click();
+  await page.locator(".mh-help button[data-act=\"help\"]").click();
   for (const question of ["Who’s coming?", "What kind of night out?", "Famous titles, or hidden gems?"]) {
     await expect(page.locator("#mhTitle")).toHaveText(question);
     await page.locator("button.mh-option").first().click();

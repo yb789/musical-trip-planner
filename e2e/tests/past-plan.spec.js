@@ -3,9 +3,9 @@
 // continue from that plan"). Since 11 Dec 2026 (Yuval: "old plan or old selections that are overdue to be
 // erased") a plan that is still ahead loses its past performances too: anything chosen for a day before
 // today is removed when the site opens, and a trip under way starts from today. Today's shows stay.
-import { test, expect } from "./fixtures.js";
+import { test, expect, planFromStart, START_TITLE } from "./fixtures.js";
 
-const WELCOME = "Welcome to your Musical Planner";
+const WELCOME = START_TITLE;
 
 // Dates counted from the browser's own today, as the site counts them.
 const dayIn = (page, n) => page.evaluate(n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n);
@@ -39,9 +39,10 @@ test("a saved plan for a trip that is over is cleared: the planner starts fresh"
   expect(s.trip).toBeNull();
   expect(s.live.choices).toEqual({ london: {}, broadway: {} });
   expect(s.live.excluded).toEqual({ london: [], broadway: [] });
-  // The date dialog does not ask to keep selections from a previous visit either.
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  await expect(page.locator("#continueBtn")).toBeVisible();
+  // The old trip's days are not marked on the start screen's calendar, and planning a new trip
+  // does not ask to keep selections from a previous visit either.
+  await expect(page.locator("#mhCal button.mh-day.start")).toHaveCount(0);
+  await planFromStart(page);
   await expect(page.locator("#savedNotice")).toBeHidden();
   await expect(page.locator("#resumeTripBtn")).toHaveCount(0);
 });

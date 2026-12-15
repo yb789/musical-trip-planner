@@ -2,21 +2,15 @@
 // way back). Reopening the site soon after finishing jumps straight into "Your plan is ready", whose
 // only exit was "Return to planner"; the planner had no link to the start screen; and the start
 // screen offered only "Continue your plan", never a fresh start.
-import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, tripDates, planFromStart, START_TITLE, LOCAL } from "./fixtures.js";
 
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
 test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
-const WELCOME = "Welcome to your Musical Planner";
+const WELCOME = START_TITLE;
 
 async function planOneShowAndFinish(page) {
   await page.goto("/");
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await page.locator("#continueBtn").click();
+  await planFromStart(page);
   await page.locator('button.pc-slot.empty[data-slot="matinee"]').filter({ hasText: /Choose/ }).first().click({ timeout: SCHEDULE_WAIT });
   await page.locator("#pcList button.pick:not([disabled]):not(.selected)").filter({ visible: true }).first().click();
   await expect(page.locator("#pcModalTitle")).toBeHidden();

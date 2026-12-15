@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, LOCAL } from "./fixtures.js";
+import { test, expect, planFromStart, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8" }));
@@ -39,7 +39,7 @@ for (const [button, area] of [["London · West End", "London"], ["New York · Br
   test(`helper gives a shortlist for ${area}`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: button, exact: true }).click();
-    await page.locator("button.mh-card.mh-feature").click();
+    await page.locator('.mh-help button[data-act="help"]').click();
     await answerAll(page);
     await expect(title(page)).toContainText(`Your shortlist for ${area}`);
     const hearts = page.locator("button.mh-heart");
@@ -60,10 +60,12 @@ for (const [button, area] of [["London · West End", "London"], ["New York · Br
   });
 }
 
-test("the opening screen has a plain link into the helper, and the planner card says what it is for", async ({ page }) => {
+// Start screen "D" (15 Dec 2026): the two ways in are the "By my dates" and "By show" tabs; the
+// helper is a plain link under them for people who don't know what to see yet.
+test("the opening screen has a plain link into the helper under the two ways in", async ({ page }) => {
   await page.goto("/#/start");
-  await expect(page.locator('button.mh-card[data-act="know"] .mh-card-title')).toHaveText("I know what I want to see");
-  await page.getByRole("button", { name: "Not sure what to see? Help me choose →" }).click();
+  await expect(page.getByRole("tab")).toContainText(["By my dates", "By show"]);
+  await page.locator(".mh-help").getByRole("button", { name: "Help me choose" }).click();
   await expect(title(page)).toHaveText(QUESTIONS[0]);
 });
 
@@ -117,7 +119,7 @@ test("on a phone, Next is on screen as soon as a mood is picked", async ({ page 
 
 test("the opening screen says the helper has three questions", async ({ page }) => {
   await page.goto("/#/start");
-  await expect(page.locator("button.mh-card.mh-feature")).toContainText("Answer 3 quick questions");
+  await expect(page.locator(".mh-help")).toContainText("3 quick questions");
 });
 
 // 4 Dec 2026: the old mood "Funny and irreverent" (edgy) became two, comedy and dark, and "Just me" /
@@ -223,7 +225,7 @@ test("each step of the helper is counted", async ({ page }) => {
   await page.goto("/#/start");
   // Test browsers are opted out of the counter, so listen in its place.
   await page.evaluate(() => { window.__steps = []; window.mtpTrack = (ev, extra) => window.__steps.push(`${ev}:${(extra || {}).city || ""}`); });
-  await page.locator("button.mh-card.mh-feature").click();
+  await page.locator('.mh-help button[data-act="help"]').click();
   await answerAll(page);
   await expect(title(page)).toContainText("Your shortlist for");
   await page.locator(".mh-footer button.mh-btn.primary").click();
@@ -337,12 +339,7 @@ test("with trip dates chosen, the price is the lowest one on those dates", async
   test.skip(!LOCAL, "needs the sample schedule's known prices; the live schedule's prices change");
   await pricesAnswer(page, { wicked: "£99" });
   await page.goto("/");
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  const day = page.locator("button.picker-day:not(.past-date)");
-  if (await day.count() < 4) await page.locator("#pickerNext").click();
-  await day.nth(1).click();
-  await day.nth(3).click();
-  await page.locator("#continueBtn").click();
+  await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: 15_000 });
   await page.locator("#helperBtn").click();
   await answerAll(page);
@@ -469,12 +466,7 @@ test("a shortlisted show that is not playing on the trip can be swapped for a ma
   await page.addInitScript(s => { try { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("musicalPlannerHelper", JSON.stringify(s)); sessionStorage.setItem("seeded", "1"); } } catch {} },
     { city: "london", seed: 3, short: { london: ["six", "wicked"], broadway: [] }, ans: { who: "adults", vibe: ["emotional"], known: "either" } });
   await page.goto("/");
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  const day = page.locator("button.picker-day:not(.past-date)");
-  if (await day.count() < 4) await page.locator("#pickerNext").click();
-  await day.nth(1).click();
-  await day.nth(3).click();
-  await page.locator("#continueBtn").click();
+  await planFromStart(page);
   const banner = page.locator("#mhBanner");
   await expect(banner).toContainText("SIX isn’t playing on your dates.", { timeout: 15_000 });
   await banner.getByRole("button", { name: "Swap for matches that are playing" }).click();

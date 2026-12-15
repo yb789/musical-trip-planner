@@ -573,6 +573,28 @@
 
   // Used by booking-checklist.js to reopen a saved trip (dates are not part of musicalPlannerLive).
   window.mhApplyPlan = applyPlan;
+  // The opening screen's own calendar (15 Dec 2026, start screen "D"): the city and dates are chosen
+  // there, so the planner starts without this dialog. Same checks as Continue (past dates, long trips);
+  // if the dates don't pass, this dialog opens with them filled in and says why.
+  window.mhStartPlan = async function (city, start, end) {
+    citySelect.value = CITY_INFO[city] ? city : 'london';
+    picker.ranges = [{ start, end }];
+    picker.split = false;
+    picker.activePart = 0;
+    setMonthFromISO(start);
+    renderPicker();
+    const plan = validatePlan();
+    if (plan.error) {
+      $('dateError').textContent = plan.error;
+      $('dateOverlay').classList.remove('hidden');
+      return;
+    }
+    // A trip over 21 days asks first; "Go back and edit" then returns to the opening screen,
+    // where the chosen days are still marked.
+    longFromHome = plan.count > 21;
+    return startPlanning();
+  };
+  let longFromHome = false;
 
   startPlanning = async function () {
     $('dateError').textContent = '';
@@ -621,10 +643,12 @@
   $('longTripEdit').onclick = () => {
     $('longTripOverlay').classList.add('hidden');
     pendingPlan = null;
+    if (longFromHome) { longFromHome = false; location.hash = '#/start'; }
   };
   $('longTripContinue').onclick = async () => {
     const plan = pendingPlan;
     pendingPlan = null;
+    longFromHome = false;
     if (plan) await applyPlan(plan);
   };
 

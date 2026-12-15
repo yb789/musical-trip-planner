@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, LOCAL } from "./fixtures.js";
+import { test, expect, pickStartDates, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
@@ -27,19 +27,12 @@ function christmasTrip() {
 async function planChristmas(page, startButton, area) {
   await page.goto("/");
   await page.getByRole("button", { name: startButton, exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  await expect(page.locator("#continueBtn")).toContainText(area);
   const { year, start, end } = christmasTrip();
-  for (let i = 0; i < 14; i++) {
-    const label = (await page.locator("#pickerMonthLabel").textContent()) || "";
-    if (label.includes(`December ${year}`)) break;
-    await page.locator("#pickerNext").click();
-  }
-  await expect(page.locator("#pickerMonthLabel")).toContainText(`December ${year}`);
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await page.locator("#continueBtn").click();
+  // Start screen "D" (15 Dec 2026): the days are picked on the start screen's own month calendar.
+  await pickStartDates(page, { start, end });
+  await expect(page.locator("#mhPlanBtn")).toContainText("23–26 Dec");
+  await page.locator("#mhPlanBtn").click();
+  await expect(page.locator("#rangeLabel")).toBeVisible();
   await expect(page.locator(".pc-day[data-date]").first()).toBeVisible({ timeout: SCHEDULE_WAIT });
   return year;
 }

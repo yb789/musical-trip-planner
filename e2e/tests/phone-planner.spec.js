@@ -8,28 +8,27 @@
 //  - the dates window keeps "Continue" on screen once both dates are chosen, and says "Tap" on a
 //    touch screen.
 // Every check runs at desktop and phone size.
-import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, planFromStart, pickStartDates, LOCAL } from "./fixtures.js";
 
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
 test.describe.configure({ timeout: LOCAL ? 60_000 : 240_000 });
 
-async function pickDates(page) {
+async function openPlanner(page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "London · West End", exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
+  const dates = await planFromStart(page, { city: "london" });
+  await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
+  return dates;
+}
+// The dates window is now opened from the planner ("Change dates"): the start screen has its own
+// calendar since 15 Dec 2026. Picks the same trip again in it.
+async function pickDates(page) {
+  const { start, end } = await openPlanner(page);
+  await page.locator("#changeDatesBtn").click();
   await expect(page.locator("#dateOverlay")).toBeVisible();
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
   const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
   await day(start.getDate()).click();
   await day(end.getDate()).click();
   return { start, end };
-}
-async function openPlanner(page) {
-  const dates = await pickDates(page);
-  await page.locator("#continueBtn").click();
-  await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
-  return dates;
 }
 // Where an element is on the screen right now (no scrolling).
 const box = loc => loc.evaluate(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, vh: window.innerHeight }; });
@@ -120,4 +119,18 @@ test("the dates window keeps Continue on screen once both dates are chosen", asy
   // "Tap" on a touch screen, "Click" with a mouse.
   const touch = await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches);
   await expect(page.locator("#pickerHintText")).toContainText(touch ? "or tap a date to start over" : "or click a date to start over");
+});
+
+// Start screen "D" (15 Dec 2026): on a phone the city cards, the two tabs, the whole month and the
+// Plan button fit on the first screen, so a visitor can plan without scrolling.
+test("the start screen: cities, both tabs, the month and the Plan button are on the first screen", async ({ page }) => {
+  await page.goto("/");
+  const { start, end } = await pickStartDates(page, { city: "london" });
+  // Picking may have turned the month; go back to the top as a visitor would see it.
+  await page.locator("#mhBody").evaluate(el => { el.scrollTop = 0; (el.closest(".mh-scroll") || el).scrollTop = 0; });
+  for (const sel of ['button.mh-city[data-city="broadway"]', "#mhTabShow", "#mhCal", "#mhPlanBtn"]) {
+    const b = await box(page.locator(sel));
+    expect(b.bottom, `${sel} is on the first screen`).toBeLessThanOrEqual(b.vh + 1);
+  }
+  await expect(page.locator("#mhPlanBtn")).toContainText(`${start.getDate()}–${end.getDate()}`);
 });
