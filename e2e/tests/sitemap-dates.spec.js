@@ -57,7 +57,7 @@ test.describe("page list for Google (sitemap)", () => {
     for (const g of r.guides) expect(mods[g.loc], g.loc).toBe(g.updated);
 
     // Pages that change every day carry the build day.
-    for (const loc of ["/london/", "/new-york/", "/london/matinees/", "/new-york/matinees/", "/london/closing-soon/", "/new-york/closing-soon/", "/new-york/monday/", "/new-york/sunday-evening/"]) expect(mods[loc], loc).toBe(TODAY);
+    for (const loc of ["/london/", "/new-york/", "/london/matinees/", "/new-york/matinees/", "/london/closing-soon/", "/new-york/closing-soon/", "/new-york/monday/", "/new-york/sunday-evening/", "/london/this-weekend/", "/new-york/this-weekend/"]) expect(mods[loc], loc).toBe(TODAY);
 
     // Pages with no real date of their own carry none.
     for (const loc of ["/about/", "/privacy/", "/terms/"]) expect(mods[loc], loc).toBe("");
