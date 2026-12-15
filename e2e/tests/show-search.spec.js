@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, apiGet, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, apiGet, tripDates, planFromStart, START_TITLE, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8" }));
@@ -13,16 +13,20 @@ const box = page => page.locator("[data-show-search] input");
 const options = page => page.locator("[data-show-search] .ss-opt");
 const hrefs = page => options(page).evaluateAll(as => as.map(a => a.getAttribute("href")));
 
+// Since start screen "D" (15 Dec 2026) the box is in the "By show" tab.
 async function openStart(page) {
   await page.goto("/#/start");
   await expect(page.locator("#mhTitle")).toBeVisible();
+  await page.locator("#mhTabShow").click();
   await expect(box(page)).toBeVisible();
 }
 
 test.describe("opening screen", () => {
   test("a show that plays in both cities is offered for London and for New York", async ({ page }) => {
     await openStart(page);
-    await expect(page.locator("#mhSearch label")).toHaveText("Looking for a specific show?");
+    // In the "By show" tab (15 Dec 2026) the tab names the box, so it has no label line of its own.
+    await expect(box(page)).toHaveAttribute("aria-label", "Find a show by name");
+    await expect(box(page)).toHaveAttribute("placeholder", "Type a show: Hamilton, Wicked, Les Mis…");
     await box(page).fill("wick");
     await expect(options(page)).toHaveCount(2);
     expect((await hrefs(page)).sort()).toEqual(["/london/wicked/", "/new-york/wicked/"]);
@@ -98,8 +102,9 @@ test.describe("opening screen", () => {
     await openStart(page);
     await box(page).fill("wicked");
     await expect(options(page).first()).toBeVisible();
-    await page.locator('button.mh-card[data-act="know"]').click();
-    await expect(page.locator("#continueBtn")).toBeVisible();
+    await box(page).press("Escape");
+    await planFromStart(page);
+    await expect(page.locator("#rangeLabel")).toBeVisible();
   });
 });
 
@@ -172,16 +177,9 @@ const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
 // Start screen -> planner with a 3-day trip and the schedule loaded (as in planner.spec.js).
 async function openPlanner(page, startButton = "London · West End") {
   await page.goto("/");
-  await expect(page.locator("#mhTitle")).toHaveText("Welcome to your Musical Planner");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
   await page.getByRole("button", { name: startButton, exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await expect(page.locator("button.picker-day.in-range")).toHaveCount(3);
-  await page.locator("#continueBtn").click();
+  await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
   await expect(page.locator("#pfInput")).toBeVisible();
 }

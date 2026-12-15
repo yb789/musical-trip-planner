@@ -222,7 +222,18 @@
       var s = results[i];
       if (!s) return;
       track('show_search', s.title);
+      if (pick(s)) return;
       location.href = s.href;
+    }
+    // data-pick="1" (the opening screen's "By show" tab, 15 Dec 2026): a chosen show is handed to the
+    // page as an 'mtp-show-pick' event (detail: city, id, title) instead of opening its page. A show that
+    // has ended still opens its page, which says so.
+    function pick(s) {
+      if (el.dataset.pick !== '1' || s.ended) return false;
+      close();
+      input.value = s.title;
+      el.dispatchEvent(new CustomEvent('mtp-show-pick', { bubbles: true, detail: { city: s.city, id: s.id, title: s.title } }));
+      return true;
     }
     input.addEventListener('input', update);
     input.addEventListener('focus', function () { shows().catch(function () {}); if (squash(input.value).length >= 2 && panel.hidden) update(); });
@@ -239,10 +250,12 @@
         if (!panel.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
       }
     });
-    // A tap on a result is an ordinary link; it is only counted here.
+    // A tap on a result is an ordinary link (counted here), except in pick mode.
     panel.addEventListener('click', function (e) {
       var a = e.target.closest ? e.target.closest('.ss-opt') : null;
-      if (a && results[Number(a.dataset.i)]) track('show_search', results[Number(a.dataset.i)].title);
+      var s = a ? results[Number(a.dataset.i)] : null;
+      if (s) track('show_search', s.title);
+      if (s && pick(s)) e.preventDefault();
     });
     document.addEventListener('pointerdown', function (e) { if (!el.contains(e.target)) close(); });
     el.addEventListener('focusout', function (e) { if (e.relatedTarget && !el.contains(e.relatedTarget)) close(); });

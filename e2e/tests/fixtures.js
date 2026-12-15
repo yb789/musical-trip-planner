@@ -161,3 +161,32 @@ export function tripDates() {
   }
   return { start, end };
 }
+
+// The start screen's welcome line (start screen "D", 15 Dec 2026).
+export const START_TITLE = "Plan the shows for your trip";
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// Picks a trip on the start screen's "By my dates" calendar, as a visitor does: the city card, the
+// first and last day (turning the month with ›), and nothing else. Leaves the Plan button showing.
+// city: "london" | "broadway" (left as it is when not given). start/end: Date objects; tripDates() by default.
+export async function pickStartDates(page, { city, start, end } = {}) {
+  if (!start) ({ start, end } = tripDates());
+  if (city) await page.locator(`button.mh-city[data-city="${city}"]`).click();
+  const tab = page.locator("#mhTabDates");
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  for (const d of [start, end]) {
+    const day = page.locator(`#mhCal button.mh-day[data-date="${isoDay(d)}"]`);
+    for (let i = 0; i < 14 && !(await day.count()); i++) await page.locator("#mhNext").click();
+    await day.click();
+  }
+  await expect(page.locator("#mhPlanBtn")).toBeEnabled();
+  return { start, end };
+}
+
+// Start screen -> planner: picks the trip (see pickStartDates) and presses "Plan …".
+export async function planFromStart(page, options = {}) {
+  const dates = await pickStartDates(page, options);
+  await page.locator("#mhPlanBtn").click();
+  await expect(page.locator("#helperOverlay")).toBeHidden();
+  return dates;
+}

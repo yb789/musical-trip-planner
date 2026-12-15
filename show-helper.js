@@ -275,22 +275,259 @@
     try { return typeof savedSelectionSummary === 'function' ? savedSelectionSummary().shows : 0; } catch { return 0; }
   }
 
+  // ---------- the opening screen (start screen "D", 15 Dec 2026) ----------
+  // Yuval chose it from mock-ups: "Plan the shows for your trip", the city as two big cards (the small
+  // switch was "not clear enough"), then two equal ways in. "By my dates" (the default: the planner is
+  // the site's main idea) has the whole month as a calendar and one Plan button that opens the planner
+  // with those dates, without the separate dates window. "By show" finds a show by name and lists its
+  // next performances, each with its own ticket button, without asking for dates; "My dates" narrows
+  // the list to the trip. Nothing pushes extra shows: free slots are not advertised here.
+  const TAP = () => (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Tap' : 'Click');
+  const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
+  const rangeText = (a, b) => {
+    if (!a) return '';
+    if (!b || a === b) return fmtDate(a);
+    const [ya, ma] = a.split('-'), [yb, mb] = b.split('-');
+    return ya === yb && ma === mb ? `${Number(a.slice(8))}–${fmtDate(b)}` : `${fmtDate(a)} – ${fmtDate(b)}`;
+  };
+  hs.tab = 'dates';
+  let tabByKey = false; // the arrow keys move between the tabs: focus stays on the tab
+  hs.pick = { start: '', end: '' };
+  hs.range = 'next';
+  hs.show = null;
+  // A trip remembered from an earlier visit (dates, even without a show) fills the calendar again.
+  (function rememberTrip() {
+    try {
+      const t = JSON.parse(localStorage.getItem('musicalPlannerTrip') || 'null');
+      if (t && CITIES.includes(t.city) && /^\d{4}-\d{2}-\d{2}$/.test(t.start || '') && /^\d{4}-\d{2}-\d{2}$/.test(t.end || '') && t.start >= todayISO()) {
+        hs.pick = { start: t.start, end: t.end };
+        if (!localStorage.getItem(KEY)) hs.city = t.city;
+      }
+    } catch {}
+  })();
+  hs.month = (hs.pick.start || todayISO()).slice(0, 7);
+  const pickDone = () => !!(hs.pick.start && hs.pick.end);
+
+  // The month calendar: one at a time on the screen (the "By my dates" tab, or inside a show's card).
+  function calHtml() {
+    const [y, m] = hs.month.split('-').map(Number);
+    const first = new Date(y, m - 1, 1, 12);
+    const days = new Date(y, m, 0).getDate();
+    const lead = (first.getDay() + 6) % 7;
+    const today = todayISO();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="mh-day-blank"></span>');
+    for (let d = 1; d <= days; d++) {
+      const iso = `${hs.month}-${String(d).padStart(2, '0')}`;
+      const past = iso < today;
+      const { start, end } = hs.pick;
+      const cls = ['mh-day'];
+      if (past) cls.push('past');
+      if (iso === today) cls.push('today');
+      if (iso === start) cls.push('start');
+      if (iso === end) cls.push('end');
+      if (start && end && iso > start && iso < end) cls.push('in');
+      const on = iso === start || iso === end || (start && end && iso > start && iso < end);
+      cells.push(`<button type="button" class="${cls.join(' ')}" data-act="day" data-date="${iso}"${past ? ' disabled' : ''} aria-pressed="${!!on}" aria-label="${h(new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}">${d}</button>`);
+    }
+    const canBack = hs.month > today.slice(0, 7);
+    const label = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    return `<div class="mh-cal" id="mhCal">
+      <div class="mh-cal-head"><button type="button" id="mhPrev" data-act="month" data-step="-1" aria-label="Previous month"${canBack ? '' : ' disabled'}>‹</button><b id="mhMonth" aria-live="polite">${h(label)}</b><button type="button" id="mhNext" data-act="month" data-step="1" aria-label="Next month">›</button></div>
+      <div class="mh-cal-wd" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+      <div class="mh-cal-grid">${cells.join('')}</div>
+    </div>`;
+  }
+  function pickHint() {
+    if (!hs.pick.start) return `${TAP()} your first day`;
+    if (!hs.pick.end) return `Now ${TAP().toLowerCase()} your last day (or the same day again for one day)`;
+    return '';
+  }
+
+  function datesPanel() {
+    const done = pickDone();
+    return `${calHtml()}
+      <button type="button" class="mh-plan-btn" id="mhPlanBtn" data-act="plan-dates"${done ? '' : ' disabled'}>${done ? `Plan ${h(rangeText(hs.pick.start, hs.pick.end))} →` : h(pickHint())}</button>`;
+  }
+
+  // "Popular" chips: the guide's famous titles that are playing now.
+  function popular(city) {
+    const t = todayISO();
+    return guide(city).filter(g => g.familiar && !g.closed && g.status !== 'upcoming' && !(g.bookingUntil && g.bookingUntil < t) && (!g.kind || g.kind === 'musical')).slice(0, 6);
+  }
+  function showPanel() {
+    const pop = popular(hs.city);
+    return `<div class="mh-search mh-search-show" id="mhSearch" data-show-search data-pick="1" data-city="${hs.city}" data-placeholder="Type a show: Hamilton, Wicked, Les Mis…"></div>
+      ${hs.show ? showCard() : pop.length ? `<div class="mh-popular"><span class="mh-lbl">Popular in ${cityName(hs.city)}</span><div class="mh-chips">${pop.map(g => `<button type="button" data-act="pick" data-id="${h(g.id)}" translate="no">${h(g.title)}</button>`).join('')}</div></div>` : ''}`;
+  }
+
+  // ---- a show's performances ("By show") ----
+  // From the same live schedule the planner reads (/api/schedule), for the next 7 days, the coming
+  // weekend or the visitor's own dates. Each performance has one ticket button through /go (London
+  // Theatre Direct when it sells the show, otherwise SeatPlan for that date and time), and SeatPlan as
+  // a small second link. subId "byshow-<show>" tells these clicks apart in the reports.
+  const perfCache = {};
+  function windowFor(range) {
+    const t = todayISO();
+    if (range === 'mine' && pickDone()) return { start: hs.pick.start, end: hs.pick.end > addDays(hs.pick.start, 20) ? addDays(hs.pick.start, 20) : hs.pick.end };
+    if (range === 'weekend') {
+      const wd = new Date(t + 'T12:00:00').getDay();
+      if (wd === 0) return { start: t, end: t };
+      const sat = addDays(t, 6 - wd);
+      return { start: sat, end: addDays(sat, 1) };
+    }
+    return { start: t, end: addDays(t, 6) };
+  }
+  const CITY_TZ = { london: 'Europe/London', broadway: 'America/New_York' };
+  function cityNow(city) {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: CITY_TZ[city], year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+      return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+    } catch { const d = new Date(); return { date: isoOf(d), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }; }
+  }
+  function loadPerfs(city, id, w) {
+    const k = `${city}|${w.start}|${w.end}`;
+    if (perfCache[k]) return perfCache[k];
+    perfCache[k] = { loading: true };
+    fetch(`/api/schedule?city=${encodeURIComponent(city)}&start=${w.start}&end=${w.end}`).then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))).then(j => {
+      if (!j || !j.schedule) throw new Error('no schedule');
+      perfCache[k] = { data: j };
+    }).catch(() => { perfCache[k] = { failed: true }; }).then(() => {
+      if (hs.screen === 'welcome' && hs.tab === 'show' && hs.show) paintCard();
+    });
+    return perfCache[k];
+  }
+  const rtMinutes = rt => { const m = /(\d+)\s*h(?:\w*)?\s*(?:(\d+)\s*m)?|(\d+)\s*min/i.exec(String(rt || '')); return m ? (m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2] || 0)) : 0; };
+  const clockEnd = (t, mins) => { if (!mins) return ''; const [hh, mm] = t.split(':').map(Number); const x = (hh * 60 + mm + mins) % 1440; return clock12(`${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`); };
+  function perfRows(city, g, data) {
+    const now = cityNow(city);
+    const meta = (data.shows || []).find(x => { const e = entryForName(city, x.name); return e && e.id === g.id; }) || null;
+    const out = [];
+    for (const [date, list] of Object.entries(data.schedule || {})) {
+      for (const e of list || []) {
+        if (!e || !/^\d\d:\d\d$/.test(e[1] || '')) continue;
+        const x = entryForName(city, e[0]);
+        if (!x || x.id !== g.id) continue;
+        if (date < now.date || (date === now.date && e[1] <= now.time)) continue;
+        out.push({ date, time: e[1], name: e[0], soldOut: !!(e[2] && e[2].soldOut) });
+      }
+    }
+    out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const ltd = city === 'london' && !g.closed && /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(String(g.ltd || '')) ? g.ltd : '';
+    const sp = meta && /seatplan\.com\/(london|new-york)\/[^/?#]+/i.test(String(meta.ticketUrl || '')) ? meta.ticketUrl : '';
+    return out.map(p => {
+      const spUrl = sp && typeof spTracked === 'function' ? spTracked(typeof spPerformance === 'function' ? spPerformance(sp, p.date, p.time) : sp, g.title, 'byshow') : '';
+      const ltdUrl = ltd && typeof window.mhLtdTracked === 'function' ? window.mhLtdTracked(ltd, g.title, 'byshow') : '';
+      return { ...p, main: ltdUrl ? { url: ltdUrl, seller: 'ltd' } : spUrl ? { url: spUrl, seller: 'seatplan' } : null, second: ltdUrl && spUrl ? { url: spUrl, seller: 'seatplan' } : null };
+    });
+  }
+  const pageOf = (city, g) => `/${city === 'broadway' ? 'new-york' : 'london'}/${encodeURIComponent(g.id)}/`;
+  function cardBody(g) {
+    const city = hs.show.city;
+    if (hs.range === 'mine' && (!pickDone() || hs.cardPicking)) {
+      return `<div class="mh-card-dates"><h3 class="mh-card-q">When are you in ${cityName(city)}?</h3>${calHtml()}
+        <button type="button" class="mh-plan-btn" id="mhShowDatesBtn" data-act="show-dates"${pickDone() ? '' : ' disabled'}>${pickDone() ? `Show ${h(rangeText(hs.pick.start, hs.pick.end))} →` : h(pickHint())}</button></div>`;
+    }
+    const w = windowFor(hs.range);
+    const st = loadPerfs(city, g.id, w);
+    if (st.loading) return '<p class="mh-perf-msg" role="status">Looking up the performances…</p>';
+    const all = `<a href="${pageOf(city, g)}" target="_blank" rel="noopener" data-page="${h(g.title)}">every date and seller on its own page</a>`;
+    if (st.failed) return `<p class="mh-perf-msg">The performances could not be loaded just now. See ${all}.</p>`;
+    const rows = perfRows(city, g, st.data);
+    const when = hs.range === 'mine' ? `on ${rangeText(w.start, w.end)}` : hs.range === 'weekend' ? 'this weekend' : 'in the next 7 days';
+    if (!rows.length) return `<p class="mh-perf-msg">No performances of <b translate="no">${h(g.title)}</b> are listed ${when}. ${hs.range === 'next' ? '' : 'Try another choice above, or see '}${hs.range === 'next' ? 'See ' : ''}${all}.</p>`;
+    const mins = rtMinutes(g.runtime);
+    const list = rows.map(p => {
+      const d = new Date(p.date + 'T12:00:00');
+      const today = p.date === cityNow(city).date;
+      const kind = p.time < '17:00' ? 'Matinee' : 'Evening';
+      const end = clockEnd(p.time, mins);
+      const btn = p.soldOut || !p.main
+        ? `<a class="mh-perf-buy alt" href="${pageOf(city, g)}" target="_blank" rel="noopener" data-page="${h(g.title)}">${p.soldOut ? 'Sold out' : 'Times &amp; tickets'}</a>`
+        : `<a class="mh-perf-buy" href="${h(p.main.url)}" target="_blank" rel="noopener sponsored" data-seller="${p.main.seller}" data-byshow="${h(g.title)}">Tickets ↗</a>`;
+      return `<li class="mh-perf"><span class="mh-perf-day"><small>${today ? 'Today' : h(d.toLocaleDateString('en-GB', { weekday: 'short' }))}</small><b>${d.getDate()}</b></span>
+        <span class="mh-perf-when"><b>${clock12(p.time)}</b><small>${kind}${end ? ` · ends about ${end}` : ''}</small>${p.second && !p.soldOut ? `<a class="mh-perf-alt" href="${h(p.second.url)}" target="_blank" rel="noopener sponsored" data-seller="seatplan" data-byshow="${h(g.title)}">or compare on <span translate="no">SeatPlan</span></a>` : ''}</span>${btn}</li>`;
+    }).join('');
+    const sellers = rows.some(p => p.main && p.main.seller === 'ltd') ? '<span translate="no">London Theatre Direct</span>' : '<span translate="no">SeatPlan</span>';
+    return `<ul class="mh-perfs">${list}</ul>
+      <p class="mh-perf-note">Tickets opens ${sellers} for that performance, in a new tab. Check the date and time there before you pay. Or see ${all}.</p>`;
+  }
+  function showCard() {
+    const g = byId(hs.show.city, hs.show.id);
+    if (!g) return '';
+    const aud = AUD_PILL[g.audience] || '';
+    const mine = pickDone() ? `📅 ${rangeText(hs.pick.start, hs.pick.end)}` : '📅 My dates…';
+    const f = (id, label) => `<button type="button" data-act="range" data-range="${id}" aria-pressed="${hs.range === id}">${label}</button>`;
+    return `<section class="mh-showcard" id="mhShowCard" aria-labelledby="mhShowTitle" data-show="${h(g.title)}">
+      <div class="mh-showcard-head"><div><h3 id="mhShowTitle" translate="no">${h(g.title)}</h3><div class="mh-showcard-meta"><span translate="no">${h(g.venue || '')}</span>${g.runtime ? ` · ${h(g.runtime)}` : ''}</div>${aud ? `<span class="mh-pill">${h(aud)}</span>` : ''}</div><button type="button" class="mh-x" data-act="show-clear" aria-label="Choose another show">✕</button></div>
+      ${g.blurb ? `<p class="mh-showcard-blurb">${h(g.blurb)}</p>` : ''}
+      <div class="mh-ranges" role="group" aria-label="Which performances">${f('next', 'Next 7 days')}${f('weekend', 'This weekend')}${f('mine', h(mine))}</div>
+      <div id="mhPerfBody" aria-live="polite">${cardBody(g)}</div>
+      <button type="button" class="mh-btn mh-addplan" data-act="addplan">＋ Add <span translate="no">${h(g.title)}</span> to a trip plan</button>
+    </section>`;
+  }
+  function paintCard() {
+    const box = $id('mhPerfBody');
+    const g = hs.show && byId(hs.show.city, hs.show.id);
+    if (box && g) box.innerHTML = cardBody(g);
+  }
+  function pickShow(city, id) {
+    const g = byId(city, id);
+    if (!g) return;
+    if (city !== hs.city) { hs.city = city; persist(); }
+    hs.show = { city, id };
+    hs.range = pickDone() ? 'mine' : 'next';
+    hs.cardPicking = false;
+    track('home_byshow', { show: g.title });
+    renderWelcome();
+    $id('mhShowCard')?.scrollIntoView({ block: 'nearest' });
+    $id('mhShowTitle')?.setAttribute('tabindex', '-1');
+    $id('mhShowTitle')?.focus({ preventScroll: true });
+  }
+  // The Plan button: the planner opens with the city and dates chosen here (date-calendar.js checks them).
+  function planWithDates() {
+    if (!pickDone()) return;
+    track('home_dates');
+    // The daily email's "chose dates" step used to be counted on the dates window's Continue button.
+    track('dates_chosen');
+    const city = hs.city;
+    if (typeof window.mhStartPlan === 'function') window.mhStartPlan(city, hs.pick.start, hs.pick.end);
+    location.hash = '#/plan';
+  }
+
+  function welcomeBackHtml(saved) {
+    if (!saved) return '';
+    const groups = savedPlanLines();
+    const trip = savedTrip();
+    const MAX = 4;
+    const rows = groups.flatMap(g => g.shows.map(x => ({ ...x, city: g.city })));
+    const booked = x => { try { const c = state.choices[x.city][x.d][x.slot]; return !!(c && (c.booked || c.bookingReference)); } catch { return false; } };
+    const nBooked = rows.filter(booked).length;
+    const head = trip ? `Your ${cityName(trip.city)} trip · ${h(rangeText(trip.start, trip.end))}` : `${saved} chosen performance${saved === 1 ? '' : 's'}`;
+    return `<div class="mh-note mh-welcome"><div class="mh-welcome-text"><b>Welcome back.</b> ${head}. This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit${rows.length ? `, ${nBooked} marked as booked` : ''}.
+      ${rows.length ? `<ul class="mh-welcome-list">${rows.slice(0, MAX).map(x => `<li><span><b translate="no">${h(x.name)}</b> · ${h(dayLabel(x.d))}${x.time ? ' ' + h(x.time) : ''}</span>${booked(x) ? '<span class="mh-booked">✓ Booked</span>' : '<span class="mh-notbooked">not booked yet</span>'}</li>`).join('')}${rows.length > MAX ? `<li class="mh-resume-more">and ${rows.length - MAX} more</li>` : ''}</ul>` : ''}</div>
+      <div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>`;
+  }
+
   function renderWelcome() {
     const saved = savedShowCount();
     const shortN = (hs.short[hs.city] || []).length;
-    const typed = $id('mhSearch')?.querySelector('input')?.value || '';
-    body.innerHTML = `<div class="mh-wrap">
-      <div class="mh-center"><h1 id="mhTitle" class="mh-h1" tabindex="-1">Welcome to your Musical Planner</h1><p class="mh-sub">Plan a trip to see musicals in London or New York.</p><p class="mh-sub"><button type="button" class="mh-linkbtn" data-act="help">Not sure what to see? Help me choose →</button></p></div>
-      <div class="mh-search" id="mhSearch" data-show-search data-city="${hs.city}" data-label="Looking for a specific show?" data-placeholder="Type a name: Hamilton, Wicked, Harry Potter…"></div>
-      <h2 class="mh-q" id="mhCityQ">Which city are you travelling to?</h2>
+    const typed = hs.show ? '' : ($id('mhSearch')?.querySelector('input')?.value || '');
+    const tab = (id, icon, label, sub) => `<button type="button" role="tab" id="mhTab${id === 'dates' ? 'Dates' : 'Show'}" data-act="tab" data-tab="${id}" aria-selected="${hs.tab === id}" aria-controls="mhPanel" tabindex="${hs.tab === id ? 0 : -1}"><b>${icon} ${label}</b><small>${sub}</small></button>`;
+    body.innerHTML = `<div class="mh-wrap mh-home">
+      ${welcomeBackHtml(saved)}
+      <div class="mh-center"><h1 id="mhTitle" class="mh-h1" tabindex="-1">Plan the shows for your trip</h1></div>
+      <div class="mh-where"><h2 class="mh-q" id="mhCityQ">Where are you going?</h2>
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
-        ${CITIES.map(c => `<button type="button" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}">${c === 'london' ? 'London · West End' : 'New York · Broadway'}</button>`).join('')}
-      </div>
-      <h2 class="mh-q">What would you like to do?</h2>
+        ${CITIES.map(c => `<button type="button" class="mh-city" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}" aria-label="${c === 'london' ? 'London · West End' : 'New York · Broadway'}"><span class="mh-flag" aria-hidden="true">${c === 'london' ? '🇬🇧' : '🗽'}</span><span><b>${c === 'london' ? 'London' : 'New York'}</b><small>${c === 'london' ? 'West End' : 'Broadway'}</small></span><span class="mh-tick" aria-hidden="true">✓</span></button>`).join('')}
+      </div></div>
       <div class="mh-paths">
-        <button type="button" class="mh-card" data-act="know"><span class="mh-icon">${ICON_CAL}</span><span class="mh-card-title">I know what I want to see</span><span class="mh-card-text">Pick your dates and choose a matinee and an evening show for each day.</span><span class="mh-card-cta">Go to the planner →</span></button>
-        <button type="button" class="mh-card mh-feature" data-act="help"><span class="mh-card-top"><span class="mh-icon">${ICON_SPARK}</span><span class="mh-chip">About 30 seconds</span></span><span class="mh-card-title">Help me choose</span><span class="mh-card-text">Not sure what to see? Answer 3 quick questions and get a shortlist of musicals that suit you.</span><span class="mh-card-cta">Start the helper →</span></button>
+        <div class="mh-tabs" role="tablist" aria-label="How do you want to start?">${tab('dates', '📅', 'By my dates', 'See what’s on each day')}${tab('show', '🔍', 'By show', 'I know what I want')}</div>
+        <div class="mh-panel" id="mhPanel" role="tabpanel" aria-labelledby="${hs.tab === 'dates' ? 'mhTabDates' : 'mhTabShow'}">${hs.tab === 'dates' ? datesPanel() : showPanel()}</div>
       </div>
+      <p class="mh-help">Not sure what to see? <button type="button" class="mh-linkbtn" data-act="help">Help me choose</button> <span>(3 quick questions)</span></p>
+      ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
       <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
@@ -298,17 +535,18 @@
       </div>
       <p class="small mh-kinds-note">Musicals are always included. Tick the others to see them in the planner too — ${hs.city === 'broadway' ? 'Off-Broadway musicals such as Little Shop of Horrors, ' : ''}Harry Potter and the Cursed Child, Stranger Things, ABBA Voyage, ${hs.city === 'broadway' ? 'the Rockettes and every concert and show at Radio City Music Hall' : 'concerts at London theatres and halls'}, and more.</p>
       <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> <a href="/guides/">Theatre trip guides</a></nav>
-      ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
-      ${saved ? `<div class="mh-note"><div><b>Welcome back.</b> This browser has ${saved} chosen performance${saved === 1 ? '' : 's'} saved from a previous visit.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>` : ''}
     </div>`;
     // "Find a show by name" (static/show-search.js). The screen is redrawn when a city or a kind is
     // tapped, so what was typed is carried over. If that script has not loaded yet, it fills the box itself.
     paintToday();
     loadToday(hs.city);
     const box = $id('mhSearch');
-    window.mtpShowSearch?.mount(box);
-    const field = box.querySelector('input');
-    if (field && typed) field.value = typed;
+    if (box) {
+      window.mtpShowSearch?.mount(box);
+      const field = box.querySelector('input');
+      if (field && typed) field.value = typed;
+      if (field && hs.show) { const g = byId(hs.show.city, hs.show.id); if (g) field.value = g.title; }
+    }
   }
 
   // ---- "You already have a plan" (11 Dec 2026, Yuval: "if you have a plan, when you come in the app it will ask you
@@ -563,7 +801,55 @@
       try { if (typeof refreshPlanner === 'function' && state.start && state.end) refreshPlanner(); } catch {}
       return;
     }
-    if (act === 'city') { hs.city = b.dataset.city; persist(); renderWelcome(); overlay.querySelector(`[data-city="${hs.city}"]`)?.focus(); }
+    if (act === 'city') {
+      if (hs.city !== b.dataset.city) { hs.city = b.dataset.city; if (hs.show && hs.show.city !== hs.city) hs.show = null; }
+      persist(); renderWelcome(); overlay.querySelector(`[data-city="${hs.city}"]`)?.focus();
+    }
+    // The opening screen's two ways in (start screen "D", 15 Dec 2026).
+    else if (act === 'tab') {
+      if (hs.tab !== b.dataset.tab) { hs.tab = b.dataset.tab; if (hs.tab === 'show') track('home_tab_show'); renderWelcome(); }
+      $id(hs.tab === 'dates' ? 'mhTabDates' : 'mhTabShow')?.focus();
+      if (hs.tab === 'show' && !hs.show && !tabByKey) $id('mhSearch')?.querySelector('input')?.focus({ preventScroll: true });
+    }
+    else if (act === 'month') {
+      const [y, m] = hs.month.split('-').map(Number);
+      const d = new Date(y, m - 1 + Number(b.dataset.step), 1, 12);
+      hs.month = isoOf(d).slice(0, 7);
+      renderWelcome();
+      $id(b.id)?.focus();
+    }
+    else if (act === 'day') {
+      const date = b.dataset.date, p = hs.pick;
+      if (!p.start || p.end) hs.pick = { start: date, end: '' };
+      else if (date < p.start) hs.pick = { start: date, end: p.start };
+      else hs.pick = { start: p.start, end: date };
+      if (hs.show && hs.range === 'mine' && hs.cardPicking) { paintCard(); $id('mhPerfBody')?.querySelector(`[data-date="${date}"]`)?.focus(); return; }
+      renderWelcome();
+      overlay.querySelector(`.mh-day[data-date="${date}"]`)?.focus();
+    }
+    else if (act === 'plan-dates') planWithDates();
+    else if (act === 'pick') pickShow(hs.city, b.dataset.id);
+    else if (act === 'show-clear') { hs.show = null; hs.cardPicking = false; renderWelcome(); $id('mhSearch')?.querySelector('input')?.focus(); }
+    else if (act === 'range') {
+      hs.range = b.dataset.range;
+      // "My dates" when dates are already chosen: a second press lets the visitor change them.
+      if (hs.range === 'mine' && b.getAttribute('aria-pressed') === 'true' && pickDone()) hs.pick = { start: '', end: '' };
+      if (hs.range === 'mine' && !pickDone()) { hs.month = (hs.pick.start || todayISO()).slice(0, 7); hs.cardPicking = true; }
+      else hs.cardPicking = false;
+      renderWelcome();
+      overlay.querySelector(`[data-act="range"][data-range="${hs.range}"]`)?.focus();
+    }
+    else if (act === 'show-dates') { if (pickDone()) { hs.cardPicking = false; renderWelcome(); overlay.querySelector('[data-act="range"][data-range="mine"]')?.focus(); } }
+    // "Add to a trip plan": the show goes on the planner's shortlist (♥, first in each list). With dates
+    // chosen the planner opens on them; without, the "By my dates" tab asks for them.
+    else if (act === 'addplan') {
+      const g = hs.show && byId(hs.show.city, hs.show.id);
+      if (!g) return;
+      if (!hs.short[hs.city].includes(g.id)) hs.short[hs.city].push(g.id);
+      persist();
+      if (pickDone()) planWithDates();
+      else { hs.tab = 'dates'; renderWelcome(); $id('mhCal')?.scrollIntoView({ block: 'nearest' }); $id('mhTabDates')?.focus({ preventScroll: true }); }
+    }
     else if (act === 'know') goPlanner(hs.city);
     // "Start a new plan" (28 Nov 2026): asks first, then clears what this browser saved: chosen shows,
     // the remembered trip, the helper's shortlist and gift mode. Tickets bought elsewhere are untouched.
@@ -576,6 +862,7 @@
       try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
       try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
       hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
+      hs.pick = { start: '', end: '' }; hs.show = null; hs.range = 'next';
       track('start_over');
       renderWelcome();
     }
@@ -642,7 +929,12 @@
       goPlanner(hs.city);
     }
   });
+  // A show chosen in the "By show" search box (static/show-search.js, data-pick="1").
+  overlay.addEventListener('mtp-show-pick', e => { const d = e.detail || {}; if (CITIES.includes(d.city)) pickShow(d.city, d.id); });
   overlay.addEventListener('keydown', e => {
+    // Arrow keys move between the two tabs.
+    const t = e.target.closest && e.target.closest('[role="tab"]');
+    if (t && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); tabByKey = true; overlay.querySelector(`[role="tab"]:not([data-tab="${t.dataset.tab}"])`)?.click(); tabByKey = false; return; }
     if (e.key === 'Escape' && hs.screen && hs.screen !== 'welcome' && hs.screen !== 'resume') { e.preventDefault(); location.hash = '#/start'; }
   });
 

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, tripDates, planFromStart, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
@@ -25,15 +25,13 @@ const CITIES = [
 async function openPlanner(page, city, { from = "/", viaBanner = false } = {}) {
   await page.goto(from);
   await page.getByRole("button", { name: city.startButton, exact: true }).click();
-  if (viaBanner) await page.locator(".gift-banner .gb-start").click();
-  else await page.locator("button.mh-card:not(.mh-feature)").click();
-  await expect(page.locator("#continueBtn")).toContainText(city.area);
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await page.locator("#continueBtn").click();
+  if (viaBanner) {
+    // "Plan a gift trip" leads to the start screen's own calendar (start screen "D", 15 Dec 2026).
+    await page.locator(".gift-banner .gb-start").click();
+    await expect(page.locator("#mhTabDates")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#mhCal button.mh-day:not([disabled])").first()).toBeFocused();
+  }
+  await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
 }
 

@@ -2,9 +2,9 @@
 // the app it will ask you before you get to the main screen ... you have an already made plan, do you want that
 // plan or a new one"). Asked once per visit (a new tab or a reopened app), not on a reload in the same tab, and
 // only when the site opens on its start screen.
-import { test, expect } from "./fixtures.js";
+import { test, expect, START_TITLE } from "./fixtures.js";
 
-const WELCOME = "Welcome to your Musical Planner";
+const WELCOME = START_TITLE;
 const ASK = "You already have a plan";
 
 // Saves a London plan in this browser, then opens the site as a new visit (the tab's visit marker removed,
@@ -34,7 +34,7 @@ test("a new visit with a saved plan asks first; Continue opens the trip in the p
   await expect(plan.locator("li").first()).toContainText("19:30");
   await expect(plan.locator("li").first()).toContainText("Wicked");
   // The start screen is not shown underneath yet.
-  await expect(page.getByRole("button", { name: /I know what I want to see/ })).toHaveCount(0);
+  await expect(page.locator("#mhPlanBtn")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Continue my plan" }).click();
   await expect(page.locator("#mhTitle")).toBeHidden();

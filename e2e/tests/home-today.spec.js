@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { test, expect, LOCAL } from "./fixtures.js";
+import { test, expect, START_TITLE, LOCAL } from "./fixtures.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT, encoding: "utf8" }));
@@ -28,7 +28,7 @@ const todayAnswer = (page, fixed) => page.route("**/api/pages?type=today**", rou
 test("the opening screen lists today's remaining shows, each linking to its own page", async ({ page }) => {
   await todayAnswer(page);
   await page.goto("/");
-  await expect(page.locator("#mhTitle")).toHaveText("Welcome to your Musical Planner");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
   const box = page.locator("#mhToday");
   await expect(box).toBeVisible();
   await expect(box.locator("h2")).toHaveText("Still to play today in the West End");
@@ -55,9 +55,10 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   await expect(box.locator(".mh-today-from")).toHaveText("from $59");
   await expect(box.locator(".mh-today-all")).toHaveCount(0); // nothing more to show: no button
   await expect(box.locator(".mh-today-more a")).toHaveAttribute("href", "/new-york/");
-  // The two ways in ("I know what I want to see", "Help me choose") come before today's shows (4 Dec 2026).
-  const know = await page.getByRole("button", { name: /I know what I want to see/ }).boundingBox();
-  const help = await page.locator('.mh-card[data-act="help"]').boundingBox();
+  // The ways in come before today's shows (4 Dec 2026); since start screen "D" (15 Dec 2026) they are
+  // the "By my dates" / "By show" tabs and the "Help me choose" link.
+  const know = await page.locator("#mhPlanBtn").boundingBox();
+  const help = await page.locator('.mh-help [data-act="help"]').boundingBox();
   const today = await box.boundingBox();
   expect(know.y + know.height).toBeLessThanOrEqual(today.y);
   expect(help.y + help.height).toBeLessThanOrEqual(today.y);
@@ -83,7 +84,7 @@ test("'Press here to see them all' opens the rest of today's shows in place, and
   await expect(box.locator(".mh-today-more")).toContainText("All 9 shows still to start today are listed.");
   expect(await page.evaluate(() => window.__steps)).toEqual(["home_today_more:"]);
   // Still on the opening screen, and the list survives a change of city and back.
-  await expect(page.locator("#mhTitle")).toHaveText("Welcome to your Musical Planner");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
   await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
   await expect(box.locator(".mh-today-list a")).toHaveCount(1);
   await page.getByRole("button", { name: "London · West End", exact: true }).click();
@@ -106,7 +107,7 @@ test("with nothing left today the block is not shown, and odd answers are ignore
   await page.goto("/");
   await expect(page.locator("#mhTitle")).toBeVisible();
   await expect(page.locator("#mhToday")).toBeHidden();
-  await expect(page.getByRole("button", { name: /I know what I want to see/ })).toBeVisible();
+  await expect(page.locator("#mhPlanBtn")).toBeVisible();
 
   const other = await page.context().newPage();
   await todayAnswer(other, { city: "london", total: 3, shows: [{ id: "../x", title: "Bad id", time: "19:30" }, { id: "wicked", title: "<b>Wicked</b>", time: "19:30", from: "about £9" }, { id: "hamilton", title: "Hamilton", time: "soon" }] });

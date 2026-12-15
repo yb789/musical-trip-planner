@@ -5,40 +5,39 @@
 //    does: nothing in the plan changes and you are back where you were.
 //  - On the site pages (show, city, guide, about…) a "← Back" button returns to the page you came
 //    from on this site; a page opened in a new tab from the planner gets "✕ Close" instead.
-import { test, expect, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, tripDates, pickStartDates, planFromStart, START_TITLE, LOCAL } from "./fixtures.js";
 
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
 test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
-const WELCOME = "Welcome to your Musical Planner";
 const X = overlay => overlay.locator(".modal > .mx-close");
 
-async function openDates(page) {
-  await page.goto("/");
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-  await expect(page.locator("#dateOverlay")).toBeVisible();
-}
 async function planOneShow(page) {
-  await openDates(page);
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await page.locator("#continueBtn").click();
+  await page.goto("/");
+  await planFromStart(page);
   await page.locator('button.pc-slot.empty[data-slot="matinee"]').filter({ hasText: /Choose/ }).first().click({ timeout: SCHEDULE_WAIT });
   await page.locator("#pcList button.pick:not([disabled]):not(.selected)").filter({ visible: true }).first().click();
   await expect(page.locator("#pcModalTitle")).toBeHidden();
   await expect(page.locator("button.pc-slot.filled")).toHaveCount(1);
 }
 
-test("the trip-dates window: ✕ goes back to the start screen before a trip exists", async ({ page }) => {
-  await openDates(page);
-  const x = X(page.locator("#dateOverlay"));
-  await expect(x).toBeVisible();
+// Since start screen "D" (15 Dec 2026) the dates are picked on the start screen itself, so the
+// window a visitor can open before any trip exists is the "more than 21 days?" question.
+test("the long-trip question: ✕ goes back to the start screen before a trip exists", async ({ page }) => {
+  await page.goto("/");
+  const { start } = tripDates();
+  const end = new Date(start); end.setDate(end.getDate() + 24);
+  await pickStartDates(page, { start, end });
+  await page.locator("#mhPlanBtn").click();
+  const question = page.locator("#longTripOverlay");
+  await expect(question).toBeVisible();
+  const x = X(question);
   await expect(x).toHaveAccessibleName(/Close/);
   await x.click();
-  await expect(page.locator("#dateOverlay")).toBeHidden();
-  await expect(page.locator("#mhTitle")).toHaveText(WELCOME);
+  await expect(question).toBeHidden();
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
+  // The days picked are still marked, ready to edit.
+  await expect(page.locator("#mhCal button.mh-day.end")).toHaveCount(1);
+  await expect(page.locator("#mhPlanBtn")).toBeEnabled();
 });
 
 test("planner windows: ✕ closes each one and leaves the plan as it was", async ({ page }) => {

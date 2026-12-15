@@ -1,7 +1,7 @@
 // The main journey, as a visitor does it: choose a city and dates, see the live schedule, pick a
 // matinee and an evening, finish, go to the ticket seller, export, share — in London and in New York.
 import fs from "node:fs";
-import { test, expect, reachSeller, tripDates, LOCAL } from "./fixtures.js";
+import { test, expect, reachSeller, tripDates, pickStartDates, START_TITLE, LOCAL } from "./fixtures.js";
 
 const CITIES = [
   { key: "london", startButton: "London · West End", area: "West End", sellerPath: /londontheatredirect\.com\/|seatplan\.com\/london\/|ticketmaster\.co\.uk/ },
@@ -13,20 +13,16 @@ test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
 // Start screen -> planner with a 3-day trip and the schedule loaded.
 async function openPlanner(page, city) {
   await page.goto("/");
-  await expect(page.locator("#mhTitle")).toHaveText("Welcome to your Musical Planner");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
+  // Start screen "D" (15 Dec 2026): the city cards and the month calendar are on the first screen,
+  // and "Plan …" opens the planner straight away (the separate dates window is gone from this path).
   await page.getByRole("button", { name: city.startButton, exact: true }).click();
-  await page.locator("button.mh-card:not(.mh-feature)").click();
-
-  // Choose-dates screen: the city must be the one just picked.
-  await expect(page.locator("#continueBtn")).toContainText(city.area);
-  const { start, end } = tripDates();
-  if (start.getMonth() !== new Date().getMonth()) await page.locator("#pickerNext").click();
-  const day = n => page.locator("button.picker-day:not(.past-date)").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) });
-  await day(start.getDate()).click();
-  await day(end.getDate()).click();
-  await expect(page.locator("button.picker-day.range-start")).toHaveCount(1);
-  await expect(page.locator("button.picker-day.in-range")).toHaveCount(3);
-  await page.locator("#continueBtn").click();
+  await expect(page.getByRole("button", { name: city.startButton, exact: true })).toHaveAttribute("aria-pressed", "true");
+  const { start } = await pickStartDates(page);
+  await expect(page.locator("#mhCal button.mh-day.start")).toHaveCount(1);
+  await expect(page.locator("#mhCal button.mh-day.in")).toHaveCount(1);
+  await expect(page.locator("#mhPlanBtn")).toContainText(String(start.getDate()));
+  await page.locator("#mhPlanBtn").click();
 
   // Planner: the schedule has arrived when a slot offers shows to choose from.
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });

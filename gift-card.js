@@ -377,21 +377,26 @@
 
   function bannerHtml(){
     const on=giftMode();
-    return `<div class="gift-banner${on?' on':''}" role="region" aria-label="Christmas gift"><div class="gb-text"><b>🎁 Giving a theatre trip for Christmas?</b> <span>Plan the shows here, book the tickets from the ticket seller, then print a gift card to wrap.</span><span class="gb-on">You're planning a gift: pick the city below, then choose the shows.</span></div><div class="gb-actions"><button type="button" class="gb-start">Plan a gift trip →</button><a class="gb-how" href="/guides/theatre-trip-gift/">How it works</a></div></div>`;
+    return `<div class="gift-banner${on?' on':''}" role="region" aria-label="Christmas gift"><div class="gb-text"><b>🎁 Giving a theatre trip for Christmas?</b> <span>Plan the shows here, book the tickets from the ticket seller, then print a gift card to wrap.</span><span class="gb-on">You're planning a gift: pick the city and the trip dates, then choose the shows.</span></div><div class="gb-actions"><button type="button" class="gb-start">Plan a gift trip →</button><a class="gb-how" href="/guides/theatre-trip-gift/">How it works</a></div></div>`;
   }
   function addBanner(){
     const wrap=document.querySelector('#mhBody .mh-wrap');
     if(!wrap||!wrap.querySelector('.mh-paths')||wrap.querySelector('.gift-banner'))return;
     if(!giftSeason()&&!giftMode())return;
-    const center=wrap.querySelector('.mh-center');
+    // 15 Dec 2026 (start screen "D"): one slim line under the two ways in, not a big box above them.
+    const help=wrap.querySelector('.mh-help'),center=wrap.querySelector('.mh-center');
     const div=document.createElement('div');div.innerHTML=bannerHtml();
     const b=div.firstChild;
-    if(center)center.after(b);else wrap.prepend(b);
+    if(help)help.after(b);else if(center)center.after(b);else wrap.prepend(b);
     b.querySelector('.gb-start').onclick=()=>{
       setGiftMode(true);
       try{window.mtpTrack&&mtpTrack('gift_banner')}catch(e){}
-      const go=document.querySelector('#mhBody .mh-card[data-act="know"]');
-      if(go)go.click();
+      // The trip's dates come first: the "By my dates" tab and its calendar.
+      const tab=document.querySelector('#mhBody #mhTabDates');
+      if(tab&&tab.getAttribute('aria-selected')!=='true')tab.click();
+      const cal=document.querySelector('#mhBody #mhCal');
+      if(cal){cal.scrollIntoView({block:'center'});const day=cal.querySelector('.mh-day:not([disabled])');if(day)day.focus({preventScroll:true})}
+      else{const go=document.querySelector('#mhBody [data-act="know"]');if(go)go.click()}
     };
   }
   const mhBody=document.getElementById('mhBody');
