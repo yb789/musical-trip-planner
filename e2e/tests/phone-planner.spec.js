@@ -2,7 +2,7 @@
 //  - the trip calendar is on the first screen: its first slot is visible without scrolling, above the
 //    "Finish planning" bar (it used to start about 1,200 px down on a phone);
 //  - one short trip bar: "🇬🇧 London · 14–17 Jan 2027", the schedule line, "Change", "Help me choose",
-//    "Make it a gift" and "⋯", whose menu holds "Share plan" and "Clear all selections"; the second
+//    "Make it a gift" and "⋯", whose menu holds "Share plan" and "Start over" (named "Clear all selections" until 17 Dec 2026); the second
 //    London / New York switch and the second trip line with "Change dates" are gone;
 //  - a chosen show: "Buy tickets" is a solid button and the remove button a quiet grey "✕ Remove";
 //  - the dates window keeps "Continue" on screen once both dates are chosen, and says "Tap" on a
@@ -60,7 +60,7 @@ test("one short trip bar: Change, Help me choose, gift, and ⋯ with Share and C
   // On a phone they fit on the screen's width.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // ⋯ holds Share plan and Clear all selections; Escape and a tap elsewhere close it.
+  // ⋯ holds Share plan and Start over; Escape and a tap elsewhere close it.
   const more = page.locator("#ptMoreBtn");
   await expect(page.locator("#shareBtn")).toBeHidden();
   await expect(page.locator("#clearAllBtnTop")).toBeHidden();

@@ -58,10 +58,11 @@
     // light green background; their ticket links are kept for convenience (seat changes, add-ons).
     const hasBooked = rows.some(r => r.booked);
     const showBooking = hasTickets || hasBooked;
-    // Ticket link columns: clickable SeatPlan / Ticketmaster links per row (tracked affiliate links
+    // Ticket link columns: clickable London Theatre Direct (London, since 17 Dec 2026) / SeatPlan / Ticketmaster links per row (tracked affiliate links
     // from selectedRows()). A column is only added when at least one row has that link.
     const isUrl = v => /^https?:\/\//.test(v || '');
     const linkDefs = [
+      { key: 'ltd', head: 'London Theatre Direct', label: portrait ? 'Book' : 'Tickets on London Theatre Direct' },
       { key: 'ticket', head: 'SeatPlan', label: portrait ? 'Book' : 'Tickets on SeatPlan' },
       { key: 'ticketmaster', head: 'Ticketmaster', label: portrait ? 'Book' : 'Tickets on Ticketmaster' }
     ].filter(d => rows.some(r => isUrl(r[d.key])));
@@ -98,7 +99,7 @@
       });
     }
     if (!portrait && statusCol >= 0) columnStyles[statusCol] = { cellWidth: 62 };
-    for (const [i, key] of Object.entries(linkCols)) columnStyles[i] = { ...(columnStyles[i] || {}), textColor: key === 'ticketmaster' ? [2, 77, 223] : [124, 45, 18], fontStyle: 'bold' };
+    for (const [i, key] of Object.entries(linkCols)) columnStyles[i] = { ...(columnStyles[i] || {}), textColor: key === 'ticketmaster' ? [2, 77, 223] : key === 'ltd' ? [91, 31, 114] : [124, 45, 18], fontStyle: 'bold' };
     const KIND_RGB = { Play: [79, 70, 160], Spectacular: [180, 86, 13], Concert: [15, 110, 120], 'Family show': [31, 122, 77] };
     doc.autoTable({
       head: [head], body, startY: 80, margin: { left, right: left },

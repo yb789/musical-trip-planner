@@ -103,3 +103,44 @@ test("a London show page with three sellers under every time still fits an iPhon
     expect(scroll, `wider than a ${width}px screen`).toBeLessThanOrEqual(inner);
   }
 });
+
+// 17 Dec 2026, Yuval asked whether Hamilton in London is sold only by SeatPlan. In the planner it was not,
+// but the saved plan (Excel and PDF) listed only SeatPlan and Ticketmaster, and Ticketmaster doesn't sell
+// Hamilton. The saved plan now carries London Theatre Direct first for London shows it sells, as a full
+// /go address tagged export-<show>; New York plans have none.
+for (const city of ["london", "broadway"]) {
+  test(`the saved plan's rows carry London Theatre Direct ${city === "london" ? "for London shows it sells" : "never in New York"}`, async ({ page }) => {
+    test.skip(!LOCAL, "uses the sample schedule, which has Hamilton every evening");
+    const { planFromStart } = await import("./fixtures.js");
+    await page.goto("/");
+    await planFromStart(page, { city });
+    await page.locator('button.pc-slot.empty[data-slot="evening"]').first().click();
+    await page.locator('#pcList button.pick[data-name="Hamilton"]').filter({ visible: true }).first().click();
+    for (const id of ["#duplicateYes", "#tightYes"]) {
+      const d = page.locator(id);
+      if (await d.isVisible().catch(() => false)) await d.click();
+    }
+    await expect(page.locator("#pcModalTitle")).toBeHidden();
+    const rows = await page.evaluate(() => selectedRows().map(r => ({ musical: r.musical, ltd: r.ltd || "" })));
+    expect(rows.length).toBeGreaterThan(0);
+    const ham = rows.find(r => /^Hamilton/.test(r.musical));
+    if (city === "london") {
+      expect(ham.ltd).toBe("https://musicaltripplanner.com/go?u=" + encodeURIComponent("https://www.londontheatredirect.com/musical/hamilton-west-end-tickets") + "&subId1=export-hamilton");
+    } else {
+      for (const r of rows) expect(r.ltd, r.musical).toBe("");
+    }
+  });
+}
+
+test("the Excel file and the PDF have a London Theatre Direct column, first, only when a row has its link", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const pdf = fs.readFileSync(path.join(ROOT, "pdf-export.js"), "utf8");
+  const patch = fs.readFileSync(path.join(ROOT, "patch-booking-checklist.mjs"), "utf8");
+  expect(html).not.toContain("Tickets on London Theatre Direct"); // the source is patched at build time
+  expect(patch).toContain("'Tickets on London Theatre Direct','Tickets on SeatPlan','Tickets on Ticketmaster'");
+  expect(patch).toContain("if(!rows.some(r=>r.ltd))");
+  const defs = pdf.slice(pdf.indexOf("const linkDefs"), pdf.indexOf("].filter(d => rows.some(r => isUrl(r[d.key])))"));
+  expect(defs.indexOf("key: 'ltd'")).toBeGreaterThan(-1);
+  expect(defs.indexOf("key: 'ltd'")).toBeLessThan(defs.indexOf("key: 'ticket'"));
+});

@@ -59,9 +59,9 @@
   // The show search: a shorter hint that says what it is, so its label can go on a phone.
   const pf=$('pfInput');if(pf)pf.placeholder='Find a show: Hamilton, Wicked…';
 
-  // "⋯": Share plan and Clear all selections.
+  // "⋯": Share plan and Start over (named "Clear all selections" until 17 Dec 2026, show-helper.js).
   const more=document.createElement('div');more.className='pt-more';
-  more.innerHTML='<button type="button" id="ptMoreBtn" aria-label="More: share plan, clear all" title="More" aria-haspopup="true" aria-expanded="false" aria-controls="ptMenu">⋯</button><div id="ptMenu" class="pt-menu" hidden></div>';
+  more.innerHTML='<button type="button" id="ptMoreBtn" aria-label="More: share plan, start over" title="More" aria-haspopup="true" aria-expanded="false" aria-controls="ptMenu">⋯</button><div id="ptMenu" class="pt-menu" hidden></div>';
   tools.appendChild(more);
   const btn=$('ptMoreBtn'),menu=$('ptMenu');
   for(const id of ['shareBtn','clearAllBtnTop']){const b=$(id);if(b)menu.appendChild(b)}
