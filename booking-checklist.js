@@ -34,6 +34,20 @@
   function ltdFor(c){try{if(state.city!=='london')return'';const g=typeof guideFor==='function'?guideFor(c.name):null;const u=g&&!g.closed?String(g.ltd||''):'';return /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(u)?u:''}catch(e){return ''}}
   function ltdTracked(url,name,src){const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
   window.mhLtdFor=ltdFor;window.mhLtdTracked=ltdTracked;
+  // 2026-12-17 (Yuval): the saved plan (Excel and PDF) gets the London Theatre Direct link too, first, like
+  // the planner; before this the files had only SeatPlan and Ticketmaster, so Hamilton (which Ticketmaster
+  // doesn't sell) showed SeatPlan alone. Full address with subId1=export-<show>, as the other export links.
+  if(typeof selectedRows==='function'){
+    const rowsBeforeLtd=selectedRows;
+    selectedRows=function(){
+      return rowsBeforeLtd().map(row=>{
+        const name=String(row.musical||'').split(' — ')[0];
+        const u=ltdFor({name});
+        const abs=v=>/^\/go\?/.test(v)?'https://musicaltripplanner.com'+v:v;
+        return u?{...row,ltd:abs(ltdTracked(u,name,'export'))}:row;
+      });
+    };
+  }
   function sellers(c,d,src){
     const out=[];if(!c)return out;
     const ltd=ltdFor(c);

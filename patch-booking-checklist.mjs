@@ -55,6 +55,19 @@ mustReplace(
   'deselect label'
 );
 
+// 3c. (2026-12-17, Yuval) London Theatre Direct in the Excel file too, first among the sellers, as in the
+//     planner. booking-checklist.js adds each row's link (row.ltd); a plan with none (New York) has no column.
+mustReplace(
+  "'Ticket PDF Check','Tickets on SeatPlan','Tickets on Ticketmaster','Theater / Venue Website'];",
+  "'Ticket PDF Check','Tickets on London Theatre Direct','Tickets on SeatPlan','Tickets on Ticketmaster','Theater / Venue Website'];",
+  'excel ltd header'
+);
+mustReplace(
+  "'ticketMatch','ticket','ticketmaster','theatre'];\n    const statusAt=keys.indexOf('bookingReference');",
+  "'ticketMatch','ltd','ticket','ticketmaster','theatre'];\n    if(!rows.some(r=>r.ltd)){const li=keys.indexOf('ltd');keys.splice(li,1);headers.splice(li,1);}\n    const statusAt=keys.indexOf('bookingReference');",
+  'excel ltd key'
+);
+
 // 4. Styles and script.
 const css = fs.readFileSync('booking-checklist.css', 'utf8');
 const js = fs.readFileSync('booking-checklist.js', 'utf8');

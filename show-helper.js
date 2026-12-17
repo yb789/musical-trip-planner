@@ -777,6 +777,40 @@
     }
   }
 
+  // ---------- starting over ----------
+  // 17 Dec 2026, Yuval: "when you are at a place in the app that you ask to start over the user should get
+  // to the home screen with no dates selected". Every "start over" comes here: "Start a new plan" (the
+  // welcome card and "You already have a plan"), the planner's "Start over" (⋯ menu) and "Start fresh"
+  // in the trip dates window. It clears what this browser saved (chosen shows, unticked shows, the trip
+  // and its dates, the helper's shortlist, gift mode), closes every window and shows the opening screen on
+  // "By my dates" with no day chosen. Tickets bought on a seller's site are not affected.
+  function startOver() {
+    try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
+    try { if (typeof window.mhForgetTrip === 'function') window.mhForgetTrip(); } catch {}
+    try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
+    hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
+    hs.pick = { start: '', end: '' }; hs.show = null; hs.range = 'next'; hs.tab = 'dates'; hs.cardPicking = false;
+    hs.month = todayISO().slice(0, 7);
+    document.querySelectorAll('.overlay:not(.hidden)').forEach(o => { if (o !== overlay) o.classList.add('hidden'); });
+    try { if (typeof setStatus === 'function') setStatus(''); } catch {}
+    track('start_over');
+    if (location.hash !== '#/start') location.hash = '#/start';
+    else show('welcome');
+  }
+  window.mhStartOver = startOver;
+  // The planner's "Clear all selections" becomes "Start over" and does the same.
+  (function plannerStartOver() {
+    const btn = $id('clearAllBtnTop'), yes = $id('clearYes'), box = $id('clearOverlay');
+    if (!btn || !yes || !box) return;
+    btn.textContent = 'Start over';
+    const title = box.querySelector('h2');
+    if (title) title.textContent = 'Start over?';
+    const note = box.querySelector('p.small');
+    if (note) note.textContent = 'This removes your trip dates, every chosen performance and every unticked show, and takes you back to the start screen to begin again. Tickets you\'ve already bought stay with the ticket seller and are not affected.';
+    yes.textContent = 'Yes, start over';
+    yes.onclick = () => startOver();
+  })();
+
   // ---------- events ----------
   let advanceTimer = null;
   function advance() {
@@ -858,14 +892,7 @@
       if (note) note.innerHTML = `<div><b>Start a new plan?</b> This removes the shows saved in this browser. Tickets you've already bought are with the ticket seller, so your tickets are not affected.</div><div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="startover-yes">Yes, start over</button><button type="button" class="mh-btn" data-act="startover-no">Keep my plan</button></div>`;
     }
     else if (act === 'startover-no') renderWelcome();
-    else if (act === 'startover-yes') {
-      try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
-      try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
-      hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
-      hs.pick = { start: '', end: '' }; hs.show = null; hs.range = 'next';
-      track('start_over');
-      renderWelcome();
-    }
+    else if (act === 'startover-yes') startOver();
     else if (act === 'help') { hs.step = 0; location.hash = '#/helper'; }
     // The "You already have a plan" screen (11 Dec 2026).
     else if (act === 'resume-go') {
@@ -874,12 +901,7 @@
     }
     else if (act === 'resume-new') { renderResume(true); overlay.querySelector('[data-act="resume-new-yes"]')?.focus(); }
     else if (act === 'resume-new-no') { renderResume(false); overlay.querySelector('[data-act="resume-go"]')?.focus(); }
-    else if (act === 'resume-new-yes') {
-      try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
-      try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
-      hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
-      show('welcome');
-    }
+    else if (act === 'resume-new-yes') startOver();
     else if (act === 'showresults') { hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; }
     else if (act === 'answer') {
       const q = QUESTIONS[hs.step];

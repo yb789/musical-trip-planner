@@ -573,6 +573,21 @@
 
   // Used by booking-checklist.js to reopen a saved trip (dates are not part of musicalPlannerLive).
   window.mhApplyPlan = applyPlan;
+  // Starting over (show-helper.js, 17 Dec 2026): forget the trip's dates here too, so the planner has no
+  // trip and this window opens empty next time.
+  window.mhForgetTrip = function () {
+    state.start = '';
+    state.end = '';
+    state.segments = [];
+    state.active = '';
+    picker = { month: null, activePart: 0, ranges: [{ start: '', end: '' }], split: false };
+    pendingPlan = null;
+    longFromHome = false;
+    setMonthFromISO(localTodayISO());
+    $('dateError').textContent = '';
+    $('savedNotice').classList.add('hidden');
+    renderPicker();
+  };
   // The opening screen's own calendar (15 Dec 2026, start screen "D"): the city and dates are chosen
   // there, so the planner starts without this dialog. Same checks as Continue (past dates, long trips);
   // if the dates don't pass, this dialog opens with them filled in and says why.
@@ -666,7 +681,9 @@
     $('savedClear').classList.remove('hidden');
   }
   $('savedKeep').onclick = () => $('savedNotice').classList.add('hidden');
+  // "Start fresh" starts over: the start screen with no dates and nothing saved (17 Dec 2026, Yuval).
   $('savedClear').onclick = () => {
+    if (typeof window.mhStartOver === 'function') return window.mhStartOver();
     clearAllSelections();
     $('savedNoticeText').textContent = 'Previous selections cleared. You are starting fresh.';
     $('savedNotice').classList.add('cleared');
