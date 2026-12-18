@@ -49,15 +49,17 @@ test.describe("Broadway on Mondays", () => {
     expect((r.page.match(/not listed yet/g) || []).length).toBe(2);
     expect(r.page).toContain("Which Broadway shows play on Mondays?");
     expect(r.page).toContain('"@type":"FAQPage"');
-    // Nothing listed: says so and stays out of Google. London has no Monday page.
+    // Nothing listed: says so and stays out of Google.
     expect(r.empty).toContain("aren't available right now");
     expect(r.empty).toMatch(/<meta name="robots" content="noindex/);
-    expect(r.london).toBeNull();
-    // In the sitemap; a button on the New York page only.
+    // London has had its own Monday page since 18 Dec 2026 (tested in london-days-kids.spec.js);
+    // before, this test checked that there was none.
+    expect(r.london).toContain("<title>West End Shows on Mondays");
+    // In the sitemap; a button on both city pages.
     expect(r.sitemap).toContain("<loc>https://musicaltripplanner.com/new-york/monday/</loc>");
-    expect(r.sitemap).not.toContain("/london/monday/");
+    expect(r.sitemap).toContain("<loc>https://musicaltripplanner.com/london/monday/</loc>");
     expect(r.ny).toContain('href="/new-york/monday/">On Mondays</a>');
-    expect(r.ldn).not.toContain("/london/monday/");
+    expect(r.ldn).toContain('href="/london/monday/">On Mondays</a>');
   });
 
   test("the page opens", async ({ page }) => {
