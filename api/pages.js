@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -14,6 +14,7 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //   /new-york/monday/ /london/monday/ -> ?type=show&slug=monday (shows on the next four Mondays)
 //   /london/sunday/ -> ?type=show&slug=sunday (West End shows on the next four Sundays)
 //   /london/shows-for-kids/ /new-york/shows-for-kids/ -> ?type=show&slug=shows-for-kids (family shows)
+//   /london/january-2027/ /new-york/january-2027/ … -> ?type=show&slug=<month>-<year> (next two months)
 //   /london/this-weekend/ /new-york/this-weekend/ -> ?type=show&slug=this-weekend (the coming Saturday and Sunday)
 //   /new-york/no-intermission/ /london/no-interval/ -> ?type=show&slug=… (shows with no break)
 //   /london/two-shows-one-day/ /new-york/two-shows-one-day/ -> ?type=show&slug=two-shows-one-day
@@ -105,6 +106,10 @@ export default async function handler(req, res) {
       try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("no-break schedule failed", city, err?.message || err); }
       html = renderNoBreak(city, { week });
       cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
+    }
+    // /london/january-2027/ and the like (18 Dec 2026): the next two months, from the guide's dates.
+    else if (type === "show" && CITIES[city] && /^[a-z]+-\d{4}$/.test(slug) && (html = renderMonthPage(city, slug))) {
+      cache = "public, max-age=600, s-maxage=43200, stale-while-revalidate=86400";
     }
     // /london/shows-for-kids/ and /new-york/shows-for-kids/ (18 Dec 2026): the guide's family shows,
     // with this week's matinees when the stored schedule can be read.
