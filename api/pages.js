@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -11,7 +11,9 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //                                       christmas-eve or boxing-day is a Christmas & New Year day page)
 //   /london/running-times/ /new-york/running-times/ -> ?type=show&slug=running-times (every show's running time)
 //   /london/closing-soon/ /new-york/closing-soon/ -> ?type=show&slug=closing-soon (last performances soon)
-//   /new-york/monday/ -> ?type=show&slug=monday (Broadway shows on the next four Mondays)
+//   /new-york/monday/ /london/monday/ -> ?type=show&slug=monday (shows on the next four Mondays)
+//   /london/sunday/ -> ?type=show&slug=sunday (West End shows on the next four Sundays)
+//   /london/shows-for-kids/ /new-york/shows-for-kids/ -> ?type=show&slug=shows-for-kids (family shows)
 //   /london/this-weekend/ /new-york/this-weekend/ -> ?type=show&slug=this-weekend (the coming Saturday and Sunday)
 //   /new-york/no-intermission/ /london/no-interval/ -> ?type=show&slug=… (shows with no break)
 //   /london/two-shows-one-day/ /new-york/two-shows-one-day/ -> ?type=show&slug=two-shows-one-day
@@ -104,6 +106,14 @@ export default async function handler(req, res) {
       html = renderNoBreak(city, { week });
       cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
     }
+    // /london/shows-for-kids/ and /new-york/shows-for-kids/ (18 Dec 2026): the guide's family shows,
+    // with this week's matinees when the stored schedule can be read.
+    else if (type === "show" && CITIES[city] && slug === KIDS_SLUG) {
+      let week = null;
+      try { week = await cachedSchedule(city, new Date()); } catch (err) { console.error("kids schedule failed", city, err?.message || err); }
+      html = renderKidsShows(city, { week });
+      cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
+    }
     // /london/two-shows-one-day/ and /new-york/two-shows-one-day/ (10 Dec 2026): this week's matinees
     // with their finish times and the evening shows still in reach, from the stored schedule.
     else if (type === "show" && CITIES[city] && slug === TWO_SHOWS_SLUG) {
@@ -137,6 +147,19 @@ export default async function handler(req, res) {
         catch (err) { console.error("sunday schedule failed", city, s, err?.message || err); return null; }
       }));
       html = renderSundayEvenings(city, weeks, { now });
+      cache = weeks.some(Boolean) ? "public, max-age=300, s-maxage=43200, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
+    }
+    // /london/sunday/ (18 Dec 2026): the West End shows on the next four Sundays, matinees included,
+    // read like the Sunday-evening page (each Sunday from the week that starts the Monday before).
+    else if (type === "show" && SUNDAY_CITIES.includes(city) && slug === SUNDAY_SLUG) {
+      const now = new Date();
+      const weeks = await Promise.all(nextSundays(now).map(async s => {
+        const start = mondayOf(s);
+        if ((Date.parse(start + "T12:00:00Z") - now.getTime()) / 86400000 > 56) return null;
+        try { return await cachedSchedule(city, new Date(start + "T12:00:00Z")); }
+        catch (err) { console.error("sunday schedule failed", city, s, err?.message || err); return null; }
+      }));
+      html = renderSundays(city, weeks, { now });
       cache = weeks.some(Boolean) ? "public, max-age=300, s-maxage=43200, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
     }
     // /london/this-weekend/ and /new-york/this-weekend/ (15 Dec 2026): every show on the coming

@@ -29,7 +29,7 @@ test.describe("running-time pages", () => {
       console.log(JSON.stringify(out));`);
     for (const [c, area, word] of [["london", "West End", "interval"], ["new-york", "Broadway", "intermission"]]) {
       const { html, expected, mins, city } = r[c];
-      expect(html).toContain(`<title>How Long Are ${area} Shows? Running Times of Every Show (Dec 2026)</title>`);
+      expect(html).toContain(`<title>How Long Are ${area} Shows? Running Times &amp; End Times (Dec 2026)</title>`);
       expect(html).toContain(`<link rel="canonical" href="https://musicaltripplanner.com/${c}/running-times/"`);
       // The table: every current show with a running time, once, shortest first.
       const table = (html.split("Running times, shortest first")[1] || "").split("</table>")[0];
@@ -69,11 +69,18 @@ test.describe("running-time pages", () => {
     expect(r.starts.wicked).toEqual({ eve: "19:00", eveAll: ["19:00", "19:30"], mat: ["14:00"] });
     expect(r.starts.chicago).toEqual({ eve: "20:00", eveAll: ["20:00"], mat: [] });
     expect(Object.keys(r.starts)).not.toContain("not-a-real-show");
-    const table = (r.page.split("Running times, shortest first, with start times")[1] || "").split("</table>")[0];
+    const table = (r.page.split("Running times, shortest first, with start and end times")[1] || "").split("</table>")[0];
     expect(table).toContain("<th>Starts at</th>");
     expect(table).toMatch(/\/new-york\/wicked\/[^]*?<td>Evenings 7:00 pm or 7:30 pm · Matinees 2:00 pm<\/td>/);
     expect(table).toMatch(/\/new-york\/chicago\/[^]*?<td>Evenings 8:00 pm<\/td>/);
     expect(table).toContain("not playing this week");
+    // 18 Dec 2026: an "Ends about" column (start + running time) and "what time do shows end"
+    // answers (Phrase Scout, 15 Dec: "what time do broadway shows end"). Wicked runs 2h 45m.
+    expect(table).toContain("<th>Ends about</th>");
+    expect(table).toMatch(/\/new-york\/wicked\/[^]*?<td>Evening about 9:45 pm · Matinee about 4:45 pm<\/td>/);
+    expect(r.page).toContain("What time do Broadway shows end?");
+    expect(r.page).toMatch(/The earliest finish is [^.]+ \(about \d+:\d\d pm\) and the latest [^.]+ \(about \d+:\d\d pm\)/);
+    expect(r.page).toContain("A typical evening show ends about <b>");
     // Quick answers: the usual start, and which shows start at the other times.
     expect(r.page).toContain("What time do Broadway shows start?");
     expect(r.page).toContain("Most Broadway evening performances start at 7:00 pm: 3 of the 4 shows playing in the week of 7 December.");
@@ -83,6 +90,8 @@ test.describe("running-time pages", () => {
     // Without a schedule: no column, no start answers.
     expect(r.plain).not.toContain("Starts at");
     expect(r.plain).not.toContain("What time do Broadway shows start?");
+    expect(r.plain).not.toContain("Ends about");
+    expect(r.plain).not.toContain("What time do Broadway shows end?");
   });
 
   for (const [c, area] of [["london", "West End"], ["new-york", "Broadway"]]) {
