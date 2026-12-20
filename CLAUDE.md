@@ -40,6 +40,13 @@ Keep the tests in step with the site:
 ## Working in this repository
 
 - Changes go through a pull request. Merge only when Yuval says so.
+  The one exception (Yuval's yes, 20 Dec 2026): a pull request from a `show-data/` branch that
+  changes ONLY `data/shows-london.json`, `data/shows-broadway.json` and `data/guide-ignore.json`
+  is merged by itself once its "End-to-end tests" pass
+  (`.github/workflows/show-data-automerge.yml`, rules in `scripts/show-data-automerge.mjs`, tests
+  in `e2e/tests/show-data-automerge.spec.js`). It then starts the tests of the live site itself.
+  A draft, or one with the label `wait-for-yuval`, is left for him. Never widen that list of
+  files or branches without his yes.
 - `node build.mjs` rewrites `index.html` in place. Don't run it in the working copy;
   `e2e/local-server.mjs` builds in a temporary folder. Never edit or commit `public/`.
 - Don't commit changes to the root `package-lock.json` that only come from running `npm install`.
