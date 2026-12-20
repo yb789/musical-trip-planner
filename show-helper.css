@@ -271,3 +271,6 @@ body.mh-open{overflow:hidden}
   .mh-welcome .mh-note-actions{width:100%}
   .mh-welcome .mh-note-actions .mh-btn{flex:1}
 }
+/* 20 Dec 2026: SeatPlan has no tickets for that date; still opens SeatPlan's show page (other dates). */
+.mh-perf-buy.sp-soldout{background:#e6e3e3!important;color:#5a5555!important;border:1px dashed #a9a2a2}
+.mh-perf-alt[data-soldout]{color:#6d6666}

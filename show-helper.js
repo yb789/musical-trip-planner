@@ -417,9 +417,13 @@
     const ltd = city === 'london' && !g.closed && /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(String(g.ltd || '')) ? g.ltd : '';
     const sp = meta && /seatplan\.com\/(london|new-york)\/[^/?#]+/i.test(String(meta.ticketUrl || '')) ? meta.ticketUrl : '';
     return out.map(p => {
-      const spUrl = sp && typeof spTracked === 'function' ? spTracked(typeof spPerformance === 'function' ? spPerformance(sp, p.date, p.time) : sp, g.title, 'byshow') : '';
+      // 20 Dec 2026: SeatPlan has no tickets for that date (window.mhSpSoldOut): the SeatPlan button says so,
+      // in grey, and opens SeatPlan's show page, where the other dates are.
+      const spSold = !!(sp && typeof window.mhSpSoldOut === 'function' && window.mhSpSoldOut(sp, p.date));
+      const spUrl = sp && typeof spTracked === 'function' ? spTracked(spSold ? window.mhSpShowPage(sp) : typeof spPerformance === 'function' ? spPerformance(sp, p.date, p.time) : sp, g.title, 'byshow') : '';
       const ltdUrl = ltd && typeof window.mhLtdTracked === 'function' ? window.mhLtdTracked(ltd, g.title, 'byshow') : '';
-      return { ...p, main: ltdUrl ? { url: ltdUrl, seller: 'ltd' } : spUrl ? { url: spUrl, seller: 'seatplan' } : null, second: ltdUrl && spUrl ? { url: spUrl, seller: 'seatplan' } : null };
+      const spBtn = spUrl ? { url: spUrl, seller: 'seatplan', soldOut: spSold } : null;
+      return { ...p, main: ltdUrl ? { url: ltdUrl, seller: 'ltd' } : spBtn, second: ltdUrl ? spBtn : null };
     });
   }
   const pageOf = (city, g) => `/${city === 'broadway' ? 'new-york' : 'london'}/${encodeURIComponent(g.id)}/`;
@@ -445,9 +449,11 @@
       const end = clockEnd(p.time, mins);
       const btn = p.soldOut || !p.main
         ? `<a class="mh-perf-buy alt" href="${pageOf(city, g)}" target="_blank" rel="noopener" data-page="${h(g.title)}">${p.soldOut ? 'Sold out' : 'Times &amp; tickets'}</a>`
+        : p.main.soldOut
+        ? `<a class="mh-perf-buy sp-soldout" href="${h(p.main.url)}" target="_blank" rel="noopener sponsored" data-seller="seatplan" data-byshow="${h(g.title)}" title="SeatPlan has no tickets left for this date. Opens SeatPlan to see other dates.">Sold out on <span translate="no">SeatPlan</span> ↗</a>`
         : `<a class="mh-perf-buy" href="${h(p.main.url)}" target="_blank" rel="noopener sponsored" data-seller="${p.main.seller}" data-byshow="${h(g.title)}">Tickets ↗</a>`;
       return `<li class="mh-perf"><span class="mh-perf-day"><small>${today ? 'Today' : h(d.toLocaleDateString('en-GB', { weekday: 'short' }))}</small><b>${d.getDate()}</b></span>
-        <span class="mh-perf-when"><b>${clock12(p.time)}</b><small>${kind}${end ? ` · ends about ${end}` : ''}</small>${p.second && !p.soldOut ? `<a class="mh-perf-alt" href="${h(p.second.url)}" target="_blank" rel="noopener sponsored" data-seller="seatplan" data-byshow="${h(g.title)}">or compare on <span translate="no">SeatPlan</span></a>` : ''}</span>${btn}</li>`;
+        <span class="mh-perf-when"><b>${clock12(p.time)}</b><small>${kind}${end ? ` · ends about ${end}` : ''}</small>${p.second && !p.soldOut ? `<a class="mh-perf-alt" href="${h(p.second.url)}" target="_blank" rel="noopener sponsored" data-seller="seatplan" data-byshow="${h(g.title)}"${p.second.soldOut ? ' data-soldout="1"' : ''}>${p.second.soldOut ? 'sold out on <span translate="no">SeatPlan</span> · other dates' : 'or compare on <span translate="no">SeatPlan</span>'}</a>` : ''}</span>${btn}</li>`;
     }).join('');
     const sellers = rows.some(p => p.main && p.main.seller === 'ltd') ? '<span translate="no">London Theatre Direct</span>' : '<span translate="no">SeatPlan</span>';
     return `<ul class="mh-perfs">${list}</ul>
@@ -467,6 +473,7 @@
       <button type="button" class="mh-btn mh-addplan" data-act="addplan">＋ Add <span translate="no">${h(g.title)}</span> to a trip plan</button>
     </section>`;
   }
+  document.addEventListener('mh-sp-availability', () => { try { paintCard(); } catch (e) {} });
   function paintCard() {
     const box = $id('mhPerfBody');
     const g = hs.show && byId(hs.show.city, hs.show.id);

@@ -2,7 +2,13 @@
 // Returns { url } — the Ticketmaster page for that exact performance, wrapped in the Impact affiliate
 // link — or { url: "" } when Ticketmaster doesn't sell it (the planner then shows no Ticketmaster button).
 // Uses the licensed Discovery API through lib/site-pages.js (same lookup as the show pages).
+//
+// GET /api/tm-link?seatplan=<SeatPlan show or date link>  (20 Dec 2026)
+// Returns { ok, listed: [YYYY-MM-DD…], last } — the dates SeatPlan's show page still lists tickets for
+// (lib/seatplan-availability.js). The planner greys a SeatPlan button "Sold out on SeatPlan" only for a
+// date before `last` that is not listed. It lives here because the site has no room for another function.
 import { entryForName, showPerformances, goPath } from "../lib/site-pages.js";
+import { seatPlanAvailability, seatPlanShowPageOf } from "../lib/seatplan-availability.js";
 
 const CITY = { london: "london", broadway: "new-york" };
 const mins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
@@ -28,6 +34,11 @@ export default async function handler(req, res) {
   };
   if (req.method !== "GET") return send(405, { error: "GET only" });
   const q = req.query || {};
+  if (q.seatplan !== undefined) {
+    if (!seatPlanShowPageOf(String(q.seatplan))) return send(400, { error: "not a SeatPlan show link" });
+    const a = await seatPlanAvailability(String(q.seatplan), req.spOptions || {}); // spOptions: tests only
+    return send(200, a, a.ok ? "public, s-maxage=10800, stale-while-revalidate=3600" : "public, s-maxage=600");
+  }
   const citySlug = CITY[String(q.city || "")];
   const name = String(q.name || "").slice(0, 120);
   const date = String(q.date || "");

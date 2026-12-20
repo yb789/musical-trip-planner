@@ -60,3 +60,5 @@
 /* Header link back to the start screen (2026-11-28). */
 .home-link{display:inline-block;margin:0 0 10px;padding:5px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#f3d48a;font-weight:700;font-size:14px;text-decoration:none}
 .home-link:hover{background:rgba(255,255,255,.08)}
+/* 20 Dec 2026: SeatPlan has no tickets for that date; the button still opens SeatPlan's show page. */
+.ticket-link.sp-soldout,.book-seller.ticket-link.sp-soldout{background:#e6e3e3!important;color:#5a5555!important;border:1px dashed #a9a2a2}
