@@ -93,6 +93,10 @@ export const test = base.extend({
         const q = new URL(route.request().url()).searchParams;
         return route.fulfill({ json: sampleSchedule(q.get("city"), q.get("start"), q.get("end")) });
       });
+      // SeatPlan's list of dates with tickets (20 Dec 2026, grey "Sold out on SeatPlan" buttons): never
+      // read for real in a test. "Couldn't read it" by default, so every button stays normal;
+      // seatplan-soldout.spec.js answers with its own list.
+      await context.route(url => url.pathname === "/api/tm-link" && url.searchParams.has("seatplan"), route => route.fulfill({ json: { ok: false, listed: [], last: "" } }));
     }
     if (BYPASS) await context.request.get(baseURL + "/robots.txt", { headers: { ...bypassHeaders, "x-vercel-set-bypass-cookie": "true" } });
     await use(context);

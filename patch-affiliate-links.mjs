@@ -31,6 +31,25 @@ const SP_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','no
 function spPerformance(url,date,time){const u=String(url||'');if(!/^https:\\/\\/seatplan\\.com\\/(london|new-york)\\/[^/?#]+-tickets\\/?$/i.test(u))return u;const d=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(date||'')),t=/^(\\d{1,2}):(\\d{2})/.exec(String(time||''));if(!d||!t)return u;const m=SP_MONTHS[Number(d[2])-1],h=Number(t[1]);if(!m||h>23)return u;return u.replace(/\\/?$/,'/')+'tickets/'+Number(d[3])+'-'+m+'-'+d[1]+'/'+(h%12||12)+'-'+t[2]+(h<12?'am':'pm')+'/'}
 function spIsoForLabel(label){try{return Object.keys(choices()).find(d=>fmt(d)===label)||''}catch(e){return ''}}
 function spTracked(url,name,src='planner'){if(!/^https:\\/\\/([a-z0-9-]+\\.)*seatplan\\.com\\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);const go='/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'');return src==='export'?GO_SITE+go:go}
+// 2026-12-20 (Yuval): a date SeatPlan has no tickets for gets a grey "Sold out on SeatPlan" button that
+// still opens SeatPlan's show page (the other dates are there). /api/tm-link?seatplan= reads SeatPlan's
+// list of dates with tickets (lib/seatplan-availability.js), once per show, cached. Sold out only when
+// the date is missing from that list and the list goes past it; when unsure the button stays normal.
+const spAvail=new Map(),spAvailPending=new Set();
+function spShowPage(u){try{const x=new URL(String(u||''));if(x.hostname!=='seatplan.com'&&x.hostname!=='www.seatplan.com')return'';const p=x.pathname.split('/').filter(Boolean);if(p.length<2||!['london','new-york'].includes(p[0].toLowerCase())||!p[1].toLowerCase().endsWith('-tickets'))return'';return'https://seatplan.com/'+p[0].toLowerCase()+'/'+p[1].toLowerCase()+'/'}catch(e){return''}}
+function spSoldOut(url,date){
+  const pg=spShowPage(url);if(!pg||String(date||'').length!==10)return false;
+  if(spAvail.has(pg)){const a=spAvail.get(pg);return !!(a&&!a.listed.includes(date)&&a.listed.some(x=>x>date))}
+  if(!spAvailPending.has(pg)){spAvailPending.add(pg);
+    fetch('/api/tm-link?'+new URLSearchParams({seatplan:pg})).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
+      const ok=!!(j&&j.ok&&Array.isArray(j.listed)&&j.listed.length);spAvail.set(pg,ok?{listed:j.listed.map(String)}:null);spAvailPending.delete(pg);
+      if(ok)document.dispatchEvent(new CustomEvent('mh-sp-availability'));
+    });}
+  return false;
+}
+function spSoldOutHtml(url,name,src){return '<a class="ticket-link sp-soldout" target="_blank" rel="noopener sponsored" href="'+esc(spTracked(spShowPage(url),name,src))+'" title="SeatPlan has no tickets left for this date. Opens SeatPlan to see other dates.">Sold out on SeatPlan · other dates ↗</a>'}
+window.mhSpSoldOut=spSoldOut;window.mhSpShowPage=spShowPage;
+document.addEventListener('mh-sp-availability',()=>{try{if(state.active)renderDay()}catch(e){}});
 const tmLinks=new Map(),tmPending=new Set(),tmRetried=new Set();
 function tmKey(c,d){return [state.city,c.name,d,c.time].join('|')}
 function tmLinkHtml(c,d){
@@ -52,14 +71,14 @@ mustReplace('function linkHtml(c){', helpers, 'linkHtml start');
 // button is dropped; it only remains for shows neither seller lists.
 mustReplace(
   'if(ticketUrl)h+=`<a class="ticket-link" target="_blank" rel="noopener" href="${esc(ticketUrl)}">Tickets on SeatPlan ↗</a>`;if(c.venueUrl||c.infoUrl)h+=`<a class="venue-link" target="_blank" rel="noopener" href="${esc(c.venueUrl||c.infoUrl)}">Theater / venue tickets ↗</a>`;return h}',
-  'const ltdU=typeof window.mhLtdFor===\'function\'?window.mhLtdFor(c):\'\';if(ltdU)h+=`<a class="ticket-link ltd-link" target="_blank" rel="noopener sponsored" href="${esc(window.mhLtdTracked(ltdU,c.name,\'planner\'))}">Tickets on London Theatre Direct ↗</a>`;if(ticketUrl)h+=`<a class="ticket-link" target="_blank" rel="noopener sponsored" href="${esc(spTracked(spPerformance(ticketUrl,state.active,c.time),c.name))}">Tickets on SeatPlan ↗</a>`;const tmHtml=tmLinkHtml(c,state.active);h+=tmHtml;const official=(!ltdU&&!ticketUrl&&!tmHtml)?officialTicketFor(c):\'\';if(official)h+=`<a class="ticket-link official" target="_blank" rel="noopener" href="${esc(official)}">Tickets ↗</a>`;const venueUrl=c.venueUrl||c.infoUrl;if(venueUrl&&!ltdU&&!ticketUrl&&!tmHtml&&!official)h+=`<a class="venue-link" target="_blank" rel="noopener" href="${esc(venueUrl)}">Theater / venue tickets ↗</a>`;return h}',
+  'const ltdU=typeof window.mhLtdFor===\'function\'?window.mhLtdFor(c):\'\';if(ltdU)h+=`<a class="ticket-link ltd-link" target="_blank" rel="noopener sponsored" href="${esc(window.mhLtdTracked(ltdU,c.name,\'planner\'))}">Tickets on London Theatre Direct ↗</a>`;if(ticketUrl)h+=spSoldOut(ticketUrl,state.active)?spSoldOutHtml(ticketUrl,c.name,\'planner\'):`<a class="ticket-link" target="_blank" rel="noopener sponsored" href="${esc(spTracked(spPerformance(ticketUrl,state.active,c.time),c.name))}">Tickets on SeatPlan ↗</a>`;const tmHtml=tmLinkHtml(c,state.active);h+=tmHtml;const official=(!ltdU&&!ticketUrl&&!tmHtml)?officialTicketFor(c):\'\';if(official)h+=`<a class="ticket-link official" target="_blank" rel="noopener" href="${esc(official)}">Tickets ↗</a>`;const venueUrl=c.venueUrl||c.infoUrl;if(venueUrl&&!ltdU&&!ticketUrl&&!tmHtml&&!official)h+=`<a class="venue-link" target="_blank" rel="noopener" href="${esc(venueUrl)}">Theater / venue tickets ↗</a>`;return h}',
   'SeatPlan button + venue fallback'
 );
 // Ticketmaster blue so the two sellers are easy to tell apart. In the selected card the seller
 // buttons are big blocks side by side, wrapping on narrow phones (2026-10-16); .card-links beats the ≤900px .ticket-link{font-size:12px} rule.
 mustReplace(
   '.ticket-link{background:var(--accent)}',
-  '.ticket-link{background:var(--accent)}.ticket-link.tm-link{background:#024ddf}.ticket-link.ltd-link{background:#5b1f72}.ticket-link.official{background:#1f4b3f}.card-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.card-links .ticket-link,.card-links .venue-link{display:flex;align-items:center;justify-content:center;min-height:78px;flex:1 1 0;min-width:max-content;box-sizing:border-box;margin:0;padding:0 12px;font-size:14px;line-height:1.2;text-align:center;border-radius:12px;white-space:nowrap}',
+  '.ticket-link{background:var(--accent)}.ticket-link.tm-link{background:#024ddf}.ticket-link.ltd-link{background:#5b1f72}.ticket-link.official{background:#1f4b3f}.ticket-link.sp-soldout{background:#e6e3e3!important;color:#5a5555!important;border:1px dashed #a9a2a2}.card-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.card-links .ticket-link,.card-links .venue-link{display:flex;align-items:center;justify-content:center;min-height:78px;flex:1 1 0;min-width:max-content;box-sizing:border-box;margin:0;padding:0 12px;font-size:14px;line-height:1.2;text-align:center;border-radius:12px;white-space:nowrap}',
   'tm css'
 );
 

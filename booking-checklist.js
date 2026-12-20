@@ -53,7 +53,11 @@
     const ltd=ltdFor(c);
     if(ltd)out.push({id:'ltd',name:'London Theatre Direct',cls:'ltd-link',url:ltdTracked(ltd,c.name,src),sponsored:true});
     const sp=typeof ticketLinkFor==='function'?ticketLinkFor(c):'';
-    if(sp)out.push({id:'seatplan',name:'SeatPlan',cls:'',url:spTracked(typeof spPerformance==='function'?spPerformance(sp,d,c.time):sp,c.name,src),sponsored:true});
+    // 20 Dec 2026: a date SeatPlan has no tickets for (window.mhSpSoldOut, patch-affiliate-links.mjs) gets a grey
+    // "Sold out on SeatPlan" button that still opens SeatPlan's show page, where the other dates are.
+    if(sp){const spSold=typeof window.mhSpSoldOut==='function'&&window.mhSpSoldOut(sp,d);
+      out.push(spSold?{id:'seatplan',name:'SeatPlan',label:'Sold out on SeatPlan · other dates',cls:'sp-soldout',soldOut:true,url:spTracked(window.mhSpShowPage(sp),c.name,src),sponsored:true}
+        :{id:'seatplan',name:'SeatPlan',cls:'',url:spTracked(typeof spPerformance==='function'?spPerformance(sp,d,c.time):sp,c.name,src),sponsored:true});}
     if(typeof tmLinkHtml==='function')tmLinkHtml(c,d); // starts the Ticketmaster lookup if needed
     const tm=typeof tmLinks!=='undefined'?tmLinks.get(tmKey(c,d)):'';
     if(tm)out.push({id:'ticketmaster',name:'Ticketmaster',cls:'tm-link',url:tm.replace(/([?&]subId1=)planner-/,'$1'+src+'-'),sponsored:true});
@@ -103,7 +107,7 @@
     const part=partOf(c,date);
     o.querySelector('.leave-modal').dataset.show=c.name;
     o.querySelector('#leaveShow').innerHTML=`<b data-show="${esc(c.name)}">${esc(title(c))}</b>${part?` · ${esc(part)}`:''}<br>${esc(fmt(date))} · ${esc(SESSION_LABEL[session]||'')} ${esc(c.time||'')}${venueOf(c)?`<br>${esc(venueOf(c))}`:''}`;
-    o.querySelector('#leaveSellers').innerHTML=list.map(s=>`<a class="ticket-link ${s.cls}" target="_blank" rel="noopener${s.sponsored?' sponsored':''}" href="${esc(s.url)}" data-seller="${esc(s.id)}"><span>Continue to ${esc(sellerLabel(s))} ↗</span></a>`).join('');
+    o.querySelector('#leaveSellers').innerHTML=list.map(s=>`<a class="ticket-link ${s.cls}" target="_blank" rel="noopener${s.sponsored?' sponsored':''}" href="${esc(s.url)}" data-seller="${esc(s.id)}"><span>${s.soldOut?'':'Continue to '}${esc(sellerLabel(s))} ↗</span></a>`).join('');
     o.querySelectorAll('#leaveSellers a').forEach(a=>{a.addEventListener('click',()=>{
       lastLeave={city:state.city,date,session,seller:a.dataset.seller,at:Date.now()};
       setTimeout(closeLeave,50);
@@ -156,6 +160,7 @@
     for(const d of Object.keys(all).sort())if(inTrip(d))for(const session of ['matinee','evening']){const c=all[d]?.[session];if(c)out.push({d,session,c})}
     return out;
   }
+  document.addEventListener('mh-sp-availability',()=>{try{renderBookList()}catch(e){}});
   function renderBookList(){
     const box=document.getElementById('bookList');if(!box)return;
     const list=rows();
