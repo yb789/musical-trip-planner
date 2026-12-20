@@ -29,4 +29,32 @@ test.describe("nightly ticket-link check", () => {
       }));`);
     expect(r).toEqual({ ok: "ok", accepted202: "blocked", waf: "blocked", refused: "blocked", notFound: "fail", otherDate: "fail", redirected: "fail" });
   });
+
+  // 20 Dec 2026: Paddington 23 Dec 7pm "failed" because SeatPlan had no tickets left from 23 Dec to
+  // 12 Jan and sent the date link to the show page. That sent every Paddington click to the show
+  // page, though the other dates' links worked. Now it is "soldout", which keeps the date links.
+  test("a date SeatPlan has no tickets for is 'soldout', not a broken link", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { judgeSeatPlan, countRows, linkCheckLines } from "./lib/link-check.js";
+      const show = "https://seatplan.com/london/paddington-musical-tickets/";
+      const url = show + "tickets/23-dec-2026/7-00pm/";
+      const list = (...perfs) => "<title>Paddington The Musical Tickets</title>" + perfs.map(p => '<a href="/london/paddington-musical-tickets/tickets/' + p + '/">from</a>').join("");
+      const j = html => judgeSeatPlan({ status: 200, finalUrl: show, html }, url, "2026-12-23", "19:00").result;
+      const soldout = j(list("22-dec-2026/2-00pm", "13-jan-2027/7-00pm", "14-jan-2027/2-00pm"));
+      const lc = { runAt: "2026-12-20T01:00Z", total: 2, counts: countRows([{ result: "ok" }, { result: "soldout" }]), failures: [] };
+      console.log(JSON.stringify({
+        soldout,
+        sameDateOtherTime: j(list("23-dec-2026/2-00pm", "13-jan-2027/7-00pm")),
+        noList: j(list()),
+        onlyEarlier: j(list("21-dec-2026/7-00pm", "22-dec-2026/2-00pm")),
+        otherShowPage: judgeSeatPlan({ status: 200, finalUrl: "https://seatplan.com/london/", html: list("13-jan-2027/7-00pm") }, url, "2026-12-23", "19:00").result,
+        email: linkCheckLines(lc)[0]
+      }));`);
+    expect(r.soldout).toBe("soldout");
+    expect(r.sameDateOtherTime).toBe("fail");
+    expect(r.noList).toBe("fail");
+    expect(r.onlyEarlier).toBe("fail");
+    expect(r.otherShowPage).toBe("fail");
+    expect(r.email).toContain("1 OK · 0 failed · 1 with no tickets left at SeatPlan");
+  });
 });
