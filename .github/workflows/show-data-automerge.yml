@@ -1,0 +1,71 @@
+# Show data goes live on its own (20 Dec 2026, Yuval's yes).
+# After the "End-to-end tests" of a pull request pass, a pull request from a `show-data/` branch
+# that changes ONLY data/shows-london.json, data/shows-broadway.json and data/guide-ignore.json is
+# merged by itself. Everything else still waits for Yuval. The rules are in
+# scripts/show-data-automerge.mjs. To hold one such pull request back: make it a draft, or give it
+# the label "wait-for-yuval".
+#
+# This workflow never checks out or runs anything from the pull request: it runs the script from
+# main and only reads GitHub's own facts about the pull request.
+#
+# A merge made by a workflow does not start the usual tests on main, so this workflow waits for
+# Vercel to put the merge live and then starts them itself (Actions -> "End-to-end tests").
+name: Show data goes live on its own
+
+on:
+  workflow_run:
+    workflows: ["End-to-end tests"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  deployments: read
+
+concurrency:
+  group: show-data-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: merge a data-only pull request
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'show-data/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the pull request and merge it if it is show data only
+        id: merge
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/show-data-automerge.mjs
+      - name: Wait for Vercel, then start the tests of the live site
+        if: steps.merge.outputs.merged == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.merge.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$SHA&environment=Production&per_page=1" --jq '.[0].id // empty')
+            if [ -n "$id" ]; then
+              state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state // empty')
+              if [ "$state" = "success" ]; then break; fi
+              if [ "$state" = "failure" ] || [ "$state" = "error" ]; then echo "::error::Vercel's deployment of the merge failed."; exit 1; fi
+            fi
+            sleep 10
+          done
+          gh workflow run e2e.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Started the tests of https://musicaltripplanner.com"
