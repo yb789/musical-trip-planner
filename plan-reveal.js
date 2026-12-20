@@ -60,12 +60,15 @@
     $('prTrip').textContent=`${city} · ${fmt(trip[0],{weekday:'short',day:'numeric',month:'short'})} – ${fmt(trip[trip.length-1],{weekday:'short',day:'numeric',month:'short',year:'numeric'})}`;
     // Timing: days come in first (at most ~0.7 s together), then the shows drop in one by one,
     // all of them within about 2.2 s however long the trip is.
-    const dayStep=Math.min(90,700/trip.length);
-    const showsAt=trip.length*dayStep+250;
+    // Only the days that have a show (20 Dec 2026, Yuval: "when you show the final schedule show
+    // only dates with shows scheduled"). Free days stay in the planner's calendar, not here.
+    const showDays=trip.filter(d=>shows.some(s=>s.d===d));
+    const dayStep=Math.min(90,700/showDays.length);
+    const showsAt=showDays.length*dayStep+250;
     const showStep=Math.min(320,2200/shows.length);
     const order=new Map(shows.map((s,i)=>[s.d+'|'+s.k,i]));
     let html='';
-    trip.forEach((d,i)=>{
+    showDays.forEach((d,i)=>{
       const x=parseISO(d),ch=choices()[d]||{};
       let slots='';
       for(const k of SESSIONS){
@@ -86,8 +89,8 @@
         `<div class="pr-slots">${slots}</div></div>`;
     });
     const end=Math.round(showsAt+(shows.length-1)*showStep+600);
-    const nd=new Set(shows.map(s=>s.d)).size;
-    cal.style.setProperty('--cols',String(Math.min(trip.length,4)));
+    const nd=showDays.length;
+    cal.style.setProperty('--cols',String(Math.min(showDays.length,4)));
     cal.style.setProperty('--end',end+'ms');
     cal.innerHTML=`<div class="pr-grid">${html}</div>`;
     sum.style.setProperty('--end',end+'ms');
