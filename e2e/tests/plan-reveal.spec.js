@@ -8,6 +8,8 @@
 //  - "← Change something" goes back to the planner with the plan as it was; "Looks good" goes on
 //    to "Your plan is ready" (booking, PDF, Excel) as "Yes, I'm finished" did.
 //  - With no show chosen the old "Finish planning?" question stays.
+//  - Only the days with a show are shown (20 Dec 2026, Yuval: "when you show the final schedule
+//    show only dates with shows scheduled"); days with nothing chosen are left out.
 import { test, expect, tripDates, planFromStart, START_TITLE, LOCAL } from "./fixtures.js";
 
 const SCHEDULE_WAIT = LOCAL ? 15_000 : 150_000;
@@ -19,8 +21,10 @@ async function openTrip(page) {
   await expect(page.locator("button.pc-slot").first()).toBeVisible({ timeout: SCHEDULE_WAIT });
 }
 // Chooses the first show of the first free slot of the given kind; returns what was chosen.
-async function choose(page, slot) {
-  const b = page.locator(`button.pc-slot.empty[data-slot="${slot}"]`).filter({ hasText: /Choose/ }).first();
+// With a date, chooses in that day's slot.
+async function choose(page, slot, onDate) {
+  const at = onDate ? `[data-date="${onDate}"]` : "";
+  const b = page.locator(`button.pc-slot.empty[data-slot="${slot}"]${at}`).filter({ hasText: /Choose/ }).first();
   const date = await b.getAttribute("data-date");
   await b.click();
   const pick = page.locator("#pcList button.pick:not([disabled]):not(.selected)").filter({ visible: true }).first();
@@ -45,10 +49,10 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   const box = page.locator("#finishConfirm");
   await expect(page.getByRole("heading", { name: "Your trip at a glance" })).toBeVisible();
   await expect(page.locator("#prTrip")).toContainText(/London|New York/);
-  // One box per trip day, in order.
-  const { start, end } = tripDates();
-  const n = Math.round((end - start) / 86_400_000) + 1;
-  await expect(box.locator(".pr-day")).toHaveCount(n);
+  // One box per day that has a show, and no box for a day with nothing chosen.
+  const showDates = [...new Set([a.date, b.date])].sort();
+  await expect(box.locator(".pr-day")).toHaveCount(showDates.length);
+  expect(await box.locator(".pr-day").evaluateAll(els => els.map(e => e.dataset.date))).toEqual(showDates);
   // Each chosen show sits in its own day and slot, with its time.
   for (const c of [a, b]) {
     const card = box.locator(`.pr-day[data-date="${c.date}"] .pr-show[data-slot="${c.slot}"]`);
@@ -57,8 +61,6 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
     await expect(card.locator(".pr-name")).toContainText(plain(c.name).split(" ")[0]);
   }
   await expect(box.locator(".pr-show")).toHaveCount(2);
-  // A day with nothing chosen says its afternoon and evening are free.
-  await expect(box.locator(".pr-free").first()).toBeVisible();
   const days = new Set([a.date, b.date]).size;
   await expect(page.locator("#prSum")).toContainText(`2 shows on ${days} day${days === 1 ? "" : "s"}`);
 
@@ -92,6 +94,32 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   await page.getByRole("button", { name: /Looks good: tickets & PDF/ }).click();
   await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
   await expect(page.locator("#pdfBtn")).toBeVisible();
+});
+
+test("days with no show are left out of the trip at a glance", async ({ page }) => {
+  await openTrip(page);
+  // A matinee on the first trip day and an evening show on the last; the day between stays empty.
+  const first = await page.locator("button.pc-slot[data-date]").first().getAttribute("data-date");
+  const last = await page.locator("button.pc-slot[data-date]").last().getAttribute("data-date");
+  expect(last > first).toBeTruthy();
+  const a = await choose(page, "matinee", first);
+  const b = await choose(page, "evening", last);
+  const all = [...new Set(await page.locator("button.pc-slot[data-date]").evaluateAll(els => els.map(e => e.dataset.date)))];
+  const empty = all.filter(d => d !== first && d !== last);
+  expect(empty.length).toBeGreaterThan(0);
+
+  await page.locator("#finishBtn").click();
+  const box = page.locator("#finishConfirm");
+  await expect(page.getByRole("heading", { name: "Your trip at a glance" })).toBeVisible();
+  expect(await box.locator(".pr-day").evaluateAll(els => els.map(e => e.dataset.date))).toEqual([first, last]);
+  for (const d of empty) await expect(box.locator(`.pr-day[data-date="${d}"]`)).toHaveCount(0);
+  await expect(box.locator(`.pr-day[data-date="${a.date}"] .pr-show[data-slot="matinee"]`)).toBeVisible();
+  await expect(box.locator(`.pr-day[data-date="${b.date}"] .pr-show[data-slot="evening"]`)).toBeVisible();
+  // On a day with one show, its other slot is still said to be free.
+  await expect(box.locator(`.pr-day[data-date="${first}"] .pr-free[data-slot="evening"]`)).toBeVisible();
+  await expect(page.locator("#prSum")).toContainText("2 shows on 2 days");
+  // The heading still gives the whole trip, first day to last.
+  await expect(page.locator("#prTrip")).toContainText(/London|New York/);
 });
 
 test("with reduce motion set, the calendar does not move", async ({ page }) => {
