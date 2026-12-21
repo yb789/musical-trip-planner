@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import broadwayHandler from "./broadway2.js";
 import { applySeatPlanLinks } from "../lib/seatplan.js";
 import { findMissingPerformances } from "../lib/lbo-calendar.js";
-import { guideEntryFor } from "../lib/site-pages.js";
+import { guide, guideEntryFor, kindOf } from "../lib/site-pages.js";
 import { londonConcerts } from "../lib/tm-concerts.js";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -50,7 +50,10 @@ function looksNonMusical(title,cats){return cats.includes("o")||/ballet|opera|da
 async function scrapeLondonDay(date){
   const [y,m,d]=date.split("-");
   const musicalUrl=`https://www.londontheatre.co.uk/whats-on/musicals?date=${date}`;
-  const timesUrl=`https://www.londonboxoffice.co.uk/search/london-shows/${y}/${m}/${d}/2`;
+  // The last part of the address is how many tickets together (21 Dec 2026): "/2" left out every
+  // show with only single seats left that day (Christmas Carol Goes Wrong and The Snowman on
+  // Christmas Eve). "/1" lists every show "/2" lists, plus those.
+  const timesUrl=`https://www.londonboxoffice.co.uk/search/london-shows/${y}/${m}/${d}/1`;
   const [musicalHtml,timesHtml]=await Promise.all([fetchText(musicalUrl),fetchText(timesUrl)]);
 
   const $m=cheerio.load(musicalHtml);
@@ -149,14 +152,38 @@ async function scrapeLondonRange(start,end){
   // Same tolerant matching as the day pages, so "Six" vs "SIX the Musical" is not a duplicate.
   const foundKeys=[...shows.values()].map(s=>matchKey(s.name));
   const isFound=name=>{const k=matchKey(name);return foundKeys.some(f=>f===k||(f.length>5&&k.length>5&&(f.includes(k)||k.includes(f))))};
-  const extra=await findMissingPerformances({dates,isFound,fetchText});
+  // Plays and family shows the guide knows get the same fallback (Jumpers on 24 Dec 2026: on sale,
+  // yet not on the day page), named as the guide names them.
+  const guideFor=name=>{const g=guideEntryFor("london",name);return g?{title:g.title,kind:g.kind}:null};
+  const extra=await findMissingPerformances({dates,isFound,fetchText,guideFor});
   for(const show of extra.shows)shows.set(normalizeTitle(show.name),show);
   for(const [d,list] of Object.entries(extra.performances))if(schedule[d])schedule[d].push(...list);
+  addKnownTimes(dates,schedule,shows);
   for(const d of dates){const seen=new Set();schedule[d]=schedule[d].filter(([n,t])=>{const k=`${normalizeTitle(n)}|${t}`;if(seen.has(k))return false;seen.add(k);return true})}
   // Ticket links point at SeatPlan; the original London Box Office link is kept as sourceTicketUrl.
   const showList=await applySeatPlanLinks("london",[...shows.values()]);
   for(const s of showList)if(!s.kind)s.kind=(guideEntryFor("london",s.name)||{}).kind||"musical"; // shows added by the LBO calendar fallback
   return {shows:showList,schedule,sources:["LondonTheatre.co.uk (musical listings)","London Box Office (performance times and starting prices)","SeatPlan (ticket links)"]};
+}
+
+// Performances no seller can show us because they are sold out online (My Neighbour Totoro over
+// Christmas 2026: London Box Office says "No online availability" on every date to its last one,
+// so the show vanished from /london/christmas-eve/). The show list can carry them as
+// "knownTimes": {"YYYY-MM-DD": ["HH:MM", ...]}, read from the production's own calendar. A date a
+// live source already lists the show on keeps the live times.
+function addKnownTimes(dates,schedule,shows){
+  for(const g of guide("london")){
+    if(!g.knownTimes||typeof g.knownTimes!=="object"||g.closed)continue;
+    const isIt=name=>{const e=guideEntryFor("london",name);return !!e&&e.id===g.id};
+    let used=false;
+    for(const d of dates){
+      const times=(g.knownTimes[d]||[]).filter(t=>/^\d{2}:\d{2}$/.test(t));
+      if(!times.length||!schedule[d]||schedule[d].some(([n])=>isIt(n)))continue;
+      times.forEach(t=>schedule[d].push([g.title,t]));
+      used=true;
+    }
+    if(used&&![...shows.values()].some(s=>isIt(s.name)))shows.set(normalizeTitle(g.title),{name:g.title,venue:g.venue||"London",ticketUrl:"",infoUrl:"",kind:kindOf(g)});
+  }
 }
 
 export default async function handler(req,res){
