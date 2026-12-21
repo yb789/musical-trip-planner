@@ -39,7 +39,7 @@ EVENT_LABELS = {
     "export_excel": "Exported Excel", "export_ics": "Added to calendar", "share_open": "Opened Share",
     "share_created": "Created a share link", "plan_opened": "Opened a shared plan",
     "ticket_click": "Clicked a ticket button", "booked_marked": "Marked a show as booked",
-    "kind_toggle": "Changed show types",
+    "kind_toggle": "Changed show types", "pin_save": "Pressed Save to Pinterest",
 }
 
 

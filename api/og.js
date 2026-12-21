@@ -9,6 +9,7 @@ import { loadPlan, isValidCode, planStats, showsWord, cityShort, rangeLabel } fr
 //   /api/og?icon=180         -> square PNG icon (favicon / apple-touch-icon / manifest)
 //   /api/og?icon=512&maskable=1 -> full-bleed icon for Android adaptive icons / Google Play
 //   /api/og?plan=abc123      -> share image for one saved itinerary (used by /plan/<code>)
+//   /pin/london/wicked       -> 1000x1500 picture for "Save to Pinterest" (show pages and guides)
 // Runs on the Node runtime: satori (HTML-like element tree -> SVG) + resvg (SVG -> PNG).
 // Fonts are fetched once from Google Fonts and cached in memory for the life of the instance.
 // @vercel/og itself only works inside Next.js on the edge runtime, hence the direct libraries.
@@ -109,6 +110,28 @@ export function planImage(plan) {
   );
 }
 
+// Picture for "Save to Pinterest" (21 Dec 2026): 2:3, few large words under a stage curtain.
+export function pinImage(card) {
+  const n = card.title.length, longest = Math.max(...card.title.split(/\s+/).map(w => w.length));
+  const size = Math.min(n <= 14 ? 150 : n <= 24 ? 124 : n <= 40 ? 100 : 78, Math.floor(1300 / longest));
+  const line = (style, text) => h("div", { display: "flex", justifyContent: "center", textAlign: "center", width: 880, fontFamily: "sans-serif", ...style }, text);
+  return h("div", {
+      width: 1000, height: 1500, display: "flex", flexDirection: "column", alignItems: "center",
+      background: "linear-gradient(180deg, #17130f 0%, #4a1613 100%)", color: PAPER, fontFamily: "serif"
+    },
+    h("div", { display: "flex" }, curtain(1000, 190, 14)),
+    h("div", { width: 1000, height: 10, backgroundColor: GOLD }),
+    line({ fontSize: 34, fontWeight: 700, color: GOLD, letterSpacing: 6, marginTop: 60 }, "MUSICAL TRIP PLANNER"),
+    h("div", { display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", width: 880 },
+      line({ fontFamily: "serif", fontSize: size, fontWeight: 700, lineHeight: 1.1 }, card.title),
+      line({ fontSize: 38, color: "#eadfd5", marginTop: 36 }, card.place),
+      h("div", { width: 160, height: 6, backgroundColor: GOLD, marginTop: 50, marginBottom: 44 }),
+      ...card.facts.map(f => line({ fontSize: 42, fontWeight: 700, marginBottom: 18 }, f))
+    ),
+    h("div", { display: "flex", alignItems: "center", justifyContent: "center", width: 1000, height: 150, backgroundColor: GOLD, color: INK, fontSize: 42, fontWeight: 700, fontFamily: "sans-serif" }, "Free  ·  musicaltripplanner.com")
+  );
+}
+
 // maskable = full-bleed square (no rounded corners) with the "M" inside the central safe zone,
 // for Android adaptive icons (manifest purpose "maskable") and the Google Play store icon.
 export function iconImage(size, maskable = false) {
@@ -122,9 +145,17 @@ export function iconImage(size, maskable = false) {
 export default async function handler(req, res) {
   try {
     const icon = Number((req.query && req.query.icon) || 0);
+    const pin = String((req.query && req.query.pin) || "");
     const planCode = String((req.query && req.query.plan) || "").toLowerCase();
     let element = shareImage(), w = 1200, hgt = 630;
     if (icon >= 16 && icon <= 1024) { element = iconImage(icon, String((req.query && req.query.maskable) || "") === "1"); w = hgt = icon; }
+    else if (pin) {
+      // Loaded only here, so the icons and share images never depend on the show data.
+      const { pinCard } = await import("../lib/site-pages.js");
+      const card = pinCard(pin, String(req.query.slug || "").toLowerCase());
+      if (!card) { res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600"); return res.status(404).json({ error: "no picture for this page" }); }
+      element = pinImage(card); w = 1000; hgt = 1500;
+    }
     else if (planCode) {
       try {
         const found = isValidCode(planCode) ? await loadPlan(planCode) : null;

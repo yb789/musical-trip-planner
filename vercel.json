@@ -3,7 +3,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/og.js": {
-      "includeFiles": "node_modules/**/*.wasm",
+      "includeFiles": "{node_modules/**/*.wasm,data/**}",
       "memory": 1024,
       "maxDuration": 15
     },
@@ -138,6 +138,10 @@
     {
       "source": "/plan/:code/calendar.ics",
       "destination": "/api/plan-ics?code=:code"
+    },
+    {
+      "source": "/pin/:section/:slug",
+      "destination": "/api/og?pin=:section&slug=:slug"
     },
     {
       "source": "/plan/:code",
