@@ -8,7 +8,7 @@
 //     holiday pages) carry the day of the build;
 //   - pages with no real date of their own carry none, which is better than a made-up one.
 //
-// The first test checks the site's code with a fixed day (local copy only). The second reads the
+// The first test checks the site's code with today's date in Israel (local copy only). The second reads the
 // page list of whichever site is being tested.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -30,7 +30,10 @@ function lastmods(xml) {
 test.describe("page list for Google (sitemap)", () => {
   test("each page carries its own last-changed date", () => {
     test.skip(!LOCAL, CODE_ONLY);
-    const TODAY = "2026-12-20";
+    // The build day is today's date in Israel, where the show data is dated (agents write "review"
+    // and "changed" in Israel time). A fixed day here used to break every later show-data change:
+    // the code caps each page's date at the build day, so a show reviewed after it failed (21 Dec 2026).
+    const TODAY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
     const r = inSite(`import { sitemapXml, guide, CITIES } from "./lib/site-pages.js";
       import { GUIDES } from "./lib/guides-content.js";
       const shows = [];
