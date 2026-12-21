@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -11,6 +11,7 @@ import { loadSeatPlanShows } from "../lib/seatplan.js";
 //                                       christmas-eve or boxing-day is a Christmas & New Year day page)
 //   /london/running-times/ /new-york/running-times/ -> ?type=show&slug=running-times (every show's running time)
 //   /london/closing-soon/ /new-york/closing-soon/ -> ?type=show&slug=closing-soon (last performances soon)
+//   /london/coming-soon/ /new-york/coming-soon/ -> ?type=show&slug=coming-soon (new shows not opened yet)
 //   /new-york/monday/ /london/monday/ -> ?type=show&slug=monday (shows on the next four Mondays)
 //   /london/sunday/ -> ?type=show&slug=sunday (West End shows on the next four Sundays)
 //   /london/shows-for-kids/ /new-york/shows-for-kids/ -> ?type=show&slug=shows-for-kids (family shows)
@@ -129,6 +130,8 @@ export default async function handler(req, res) {
     }
     // /london/closing-soon/ and /new-york/closing-soon/: shows with an announced last performance soon.
     else if (type === "show" && CITIES[city] && slug === CLOSING_SOON_SLUG) html = renderClosingSoon(city);
+    // /london/coming-soon/ and /new-york/coming-soon/ (21 Dec 2026): new shows that have not opened yet.
+    else if (type === "show" && CITIES[city] && slug === COMING_SOON_SLUG) html = renderComingSoon(city);
     // /new-york/monday/: the Broadway shows that play on the next four Mondays, from the stored
     // weekly schedules (each week only while it is within 8 weeks).
     else if (type === "show" && MONDAY_CITIES.includes(city) && slug === MONDAY_SLUG) {
