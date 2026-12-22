@@ -8,8 +8,8 @@ Usage:
     python3 scripts/dashboard_data.py REPORT OUT_DIR
 
 REPORT is either that JSON or the whole email text (the markers are found automatically).
-Writes one JSON file per dashboard dataset (16, among them go_by_source: ticket clicks by where the
-visitor came from) into OUT_DIR (an array of row objects each) and prints
+Writes one JSON file per dashboard dataset (17, among them go_by_source: ticket clicks by where the
+visitor came from, and sales: every sale with where it came from) into OUT_DIR (an array of row objects each) and prints
 their names. Only the Python standard library is used.
 """
 import json
@@ -137,6 +137,32 @@ def go_by_source(rows, report_date):
     return sorted((o for o in sums.values() if o["clicks_30d"] > 0), key=lambda o: (-o["clicks_30d"], o["source"]))
 
 
+BUTTONS = {
+    "top": "Ticket box on the show page", "show": "Times table on the show page", "holiday": "Christmas and New Year pages",
+    "weekend": "This weekend page", "planner": "Planner", "book": "Booking list in the planner",
+    "byshow": "Start screen, By show", "export": "Saved PDF or Excel plan", "shared": "Shared plan",
+}
+HOW = {"tag": "certain", "click": "matched by click time", "likely": "likely"}
+
+
+def sales_rows(rows):
+    """Every sale ever recorded (lib/sales.js), newest first, with the button, page and source of its click."""
+    out = []
+    for s in rows:
+        sub = str(s.get("subId") or "")
+        where, _, show = sub.partition("-")
+        how = str(s.get("how") or "")
+        source = str(s.get("source") or "")
+        out.append({
+            "id": str(s.get("id") or ""), "date": str(s.get("saleAt") or "")[:10],
+            "show": show.replace("-", " ").capitalize() if show and sub != "shared-plan" else "(not known)",
+            "seller": s.get("seller") or "", "came_from": source_name("" if source == "direct" else source) if how else "not known",
+            "sure": HOW.get(how, "not known"), "button": BUTTONS.get(where, sub or "not known"), "page": s.get("page") or "",
+            "commission": round(num(s.get("payout")), 2), "currency": s.get("currency") or "", "state": str(s.get("state") or "").capitalize(),
+        })
+    return sorted(out, key=lambda o: o["date"], reverse=True)
+
+
 def build(r):
     site, impact, gsc = r.get("site") or {}, r.get("impact") or {}, r.get("gsc") or {}
     pv = site.get("pageviews") or {}
@@ -189,6 +215,10 @@ def build(r):
         o["commission"] += num(s.get("Earnings"))
     out["impact_sources"] = sorted(({**o, "programmes": ", ".join(sorted(p for p in o["programmes"] if p)), "commission": round(o["commission"], 2)}
                                     for o in subs.values()), key=lambda o: (-o["commission"], -o["clicks"]))[:25]
+
+    # Left out when the report has no sales record, so the dashboard keeps the list it has.
+    if isinstance((r.get("sales") or {}).get("rows"), list):
+        out["sales"] = sales_rows(r["sales"]["rows"])
 
     a = impact.get("actions") or {}
     gt = gsc.get("total") or {}
