@@ -20,8 +20,25 @@ test.describe.configure({ timeout: LOCAL ? 60_000 : 360_000 });
 // The next 23–26 December that can still be planned (the picker doesn't offer past days).
 function christmasTrip() {
   const now = new Date();
-  const year = now.getMonth() === 11 && now.getDate() >= 23 ? now.getFullYear() + 1 : now.getFullYear();
+  const year = now.getMonth() === 11 && now.getDate() > 23 ? now.getFullYear() + 1 : now.getFullYear();
   return { year, start: new Date(year, 11, 23, 12), end: new Date(year, 11, 26, 12) };
+}
+
+// The day pages show the next time the holiday comes round, so the planner links a date only when it
+// is at most 364 days away (holidayLink in calendar-planner.js). From 24 to 26 December, next year's
+// 24-26 December are partly further off than that, and then the right answer is no link.
+// (On 23 Dec 2026 this test failed on a correct site: it expected links a year and a day ahead.)
+function hasDayPage(year, day) {
+  const now = new Date();
+  return Math.round((new Date(year, 11, day, 12) - new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12)) / 86400000) <= 364;
+}
+async function expectHoliday(page, year, day, href, text) {
+  const link = page.locator(`.pc-day[data-date="${year}-12-${day}"] a.pc-holiday`);
+  if (!hasDayPage(year, day)) return expect(link).toHaveCount(0);
+  await expect(link).toHaveAttribute("href", href);
+  await expect(link).toContainText(text);
+  // Opens in a new tab, so the plan on screen is kept.
+  await expect(link).toHaveAttribute("target", "_blank");
 }
 
 async function planChristmas(page, startButton, area) {
@@ -41,12 +58,9 @@ test.describe("links to the Christmas & New Year day pages", () => {
   test("London planner: each holiday in the trip links its day page", async ({ page }) => {
     const year = await planChristmas(page, "London · West End", "West End");
     const link = date => page.locator(`.pc-day[data-date="${date}"] a.pc-holiday`);
-    await expect(link(`${year}-12-24`)).toHaveAttribute("href", "/london/christmas-eve/");
-    await expect(link(`${year}-12-24`)).toContainText("Christmas Eve: every show that day");
-    await expect(link(`${year}-12-25`)).toHaveAttribute("href", "/london/christmas-day/");
-    await expect(link(`${year}-12-26`)).toHaveAttribute("href", "/london/boxing-day/");
-    // Opens in a new tab, so the plan on screen is kept.
-    await expect(link(`${year}-12-24`)).toHaveAttribute("target", "_blank");
+    await expectHoliday(page, year, 24, "/london/christmas-eve/", "Christmas Eve: every show that day");
+    await expectHoliday(page, year, 25, "/london/christmas-day/", "Christmas Day: every show that day");
+    await expectHoliday(page, year, 26, "/london/boxing-day/", "Boxing Day: every show that day");
     // An ordinary day has no link.
     await expect(link(`${year}-12-23`)).toHaveCount(0);
     // The link leads to the day page.
@@ -58,8 +72,8 @@ test.describe("links to the Christmas & New Year day pages", () => {
   test("Broadway planner: Christmas Eve and Christmas Day link, no Boxing Day page", async ({ page }) => {
     const year = await planChristmas(page, "New York · Broadway", "Broadway");
     const link = date => page.locator(`.pc-day[data-date="${date}"] a.pc-holiday`);
-    await expect(link(`${year}-12-24`)).toHaveAttribute("href", "/new-york/christmas-eve/");
-    await expect(link(`${year}-12-25`)).toHaveAttribute("href", "/new-york/christmas-day/");
+    await expectHoliday(page, year, 24, "/new-york/christmas-eve/", "Christmas Eve: every show that day");
+    await expectHoliday(page, year, 25, "/new-york/christmas-day/", "Christmas Day: every show that day");
     await expect(link(`${year}-12-26`)).toHaveCount(0);
   });
 
