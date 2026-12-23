@@ -63,3 +63,19 @@ test("the picture is a tall PNG for a real page and 404 for anything else", asyn
   }
   expect((await request.get("/pin/london/not-a-show")).status()).toBe(404);
 });
+
+test("the picture is still drawn when Google Fonts fails the first time", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  const r = inSite(`const real = globalThis.fetch, seen = new Set(); let failed = 0;
+    globalThis.fetch = async (url, options) => { // each address: first a dropped connection or an error page, then the real answer
+      if (!seen.has(String(url))) { seen.add(String(url)); if (failed++ % 2) return new Response("busy", { status: 503 }); throw new TypeError("fetch failed"); }
+      return real(url, options); };
+    const { default: og } = await import("./api/og.js");
+    const out = { status: 0, bytes: 0 };
+    const res = { setHeader() {}, status(s) { out.status = s; return res; }, send(b) { out.bytes = b.length; }, json(x) { out.error = x.error; } };
+    await og({ query: { pin: "london", slug: "wicked" } }, res);
+    console.log(JSON.stringify({ ...out, failed }));`);
+  expect(r.failed).toBeGreaterThan(1);
+  expect(r).toMatchObject({ status: 200 });
+  expect(r.bytes).toBeGreaterThan(10_000);
+});
