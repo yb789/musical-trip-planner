@@ -23,14 +23,28 @@ function ensureWasm() {
 
 const FONT_UA = "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:20.0) Gecko/20100101 Firefox/20.0"; // old UA -> Google serves TTF
 const fontCache = new Map();
+// Google Fonts now and then doesn't answer (a connection timeout gave a 500 instead of a picture,
+// 23 Dec 2026), so each request gets three tries. An error page is never kept as a font.
+async function fetchOk(url, options) {
+  for (let left = 2; ; left--) {
+    try {
+      const r = await fetch(url, options);
+      if (!r.ok) throw new Error(`Google Fonts answered ${r.status}`);
+      return r;
+    } catch (err) {
+      if (!left) throw err;
+      await new Promise(done => setTimeout(done, 300));
+    }
+  }
+}
 async function googleFont(family, weight) {
   const key = `${family}:${weight}`;
   if (fontCache.has(key)) return fontCache.get(key);
   const p = (async () => {
-    const css = await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@${weight}&display=swap`, { headers: { "User-Agent": FONT_UA } }).then(r => r.text());
+    const css = await fetchOk(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@${weight}&display=swap`, { headers: { "User-Agent": FONT_UA } }).then(r => r.text());
     const url = css.match(/src:\s*url\(([^)]+)\)/)?.[1];
     if (!url) throw new Error(`No font URL for ${family} ${weight}`);
-    return Buffer.from(await fetch(url).then(r => r.arrayBuffer()));
+    return Buffer.from(await fetchOk(url).then(r => r.arrayBuffer()));
   })();
   fontCache.set(key, p);
   p.catch(() => fontCache.delete(key));
