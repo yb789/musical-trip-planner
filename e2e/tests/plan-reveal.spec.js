@@ -75,7 +75,11 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   await expect(page.locator("#finishOverlay")).toBeHidden();
   await expect(page.locator("button.pc-slot.filled")).toHaveCount(filledBefore);
 
-  // Opening it again plays again; Skip shows it all at once.
+  // Opening it again plays again; Skip shows it all at once. The page's timers are held from here until
+  // both ways of skipping are done: on a slow machine the animation could end by itself before the click
+  // landed, and the Skip button was gone (GitHub's Safari run, 23 Dec 2026). Now only the click can end it.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
   await page.locator("#finishBtn").click();
   await expect(box).toHaveClass(/pr-playing/);
   await page.locator("#prSkip").click();
@@ -89,6 +93,7 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   await expect(box).toHaveClass(/pr-playing/);
   await box.locator(".pr-day").first().click();
   await expect(box).not.toHaveClass(/pr-playing/);
+  await page.clock.resume();
 
   // "Looks good" goes on to booking and the PDF, as before.
   await page.getByRole("button", { name: /Looks good: tickets & PDF/ }).click();
