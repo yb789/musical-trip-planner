@@ -25,6 +25,16 @@ test("a guide's Save to Pinterest button carries that guide's address and pictur
   check(await button.getAttribute("href"), "/guides/theatre-trip-gift/", "/pin/guides/theatre-trip-gift");
 });
 
+test("the button is at the top, seen without scrolling, and does not widen the page", async ({ page }) => {
+  for (const url of ["/london/wicked/", "/new-york/wicked/", "/guides/theatre-trip-gift/"]) {
+    await page.goto(url);
+    const button = page.getByRole("link", { name: "Save to Pinterest" });
+    await expect(button, url).toHaveCount(1);
+    await expect(button, url).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), url).toBeLessThanOrEqual(0);
+  }
+});
+
 test("show pages have the button, closed shows do not", () => {
   test.skip(!LOCAL, CODE_ONLY);
   const r = inSite(`import { renderShow, guide, pinCard } from "./lib/site-pages.js";
