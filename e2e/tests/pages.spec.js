@@ -241,7 +241,7 @@ test.describe("Broadway shows added 20 Nov 2026", () => {
     ["inter-alia", "Inter Alia", { venue: "Music Box Theatre", kind: "play", runtime: "1h 45m, no intermission", bookingUntil: "2027-02-21" }],
     ["now-you-see-me-live", "Now You See Me Live", { venue: "Al Hirschfeld Theatre", kind: "spectacular", runtime: "1h 30m, no intermission", bookingUntil: "2027-01-03" }],
     ["much-ado-about-nothing", "Much Ado About Nothing", { venue: "Winter Garden Theatre", kind: "play", runtime: "2h 20m, 1 intermission", bookingUntil: "2027-01-10" }],
-    ["downstate", "Downstate", { venue: "Booth Theatre", kind: "play", runtime: "2h 25m, 1 intermission", bookingUntil: "2027-02-14" }],
+    ["downstate", "Downstate", { venue: "Booth Theatre", kind: "play", runtime: "2h 25m, 1 intermission", bookingUntil: "2027-01-10" }],
     ["other-desert-cities", "Other Desert Cities", { venue: "Hudson Theatre", kind: "play", runtime: "2h 15m, 1 intermission", bookingUntil: "2027-01-17" }],
     ["here-there-are-blueberries", "Here There Are Blueberries", { venue: "Ethel Barrymore Theatre", kind: "play", runtime: "1h 30m, no intermission", bookingUntil: "2027-01-10" }],
   ];
