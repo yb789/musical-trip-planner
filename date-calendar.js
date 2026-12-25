@@ -643,7 +643,12 @@
     $('dateOverlay').classList.remove('hidden');
   }
 
-  $('continueBtn').onclick = startPlanning;
+  // "Chose dates" is counted here, and only when the dates pass (25 Dec 2026): static/events.js used to
+  // count every press of Continue, also one with no dates chosen.
+  $('continueBtn').onclick = () => {
+    if (!validatePlan().error) { try { window.mtpTrack && window.mtpTrack('dates_chosen'); } catch {} }
+    return startPlanning();
+  };
   $('changeDatesBtn').onclick = openPickerFromState;
   $('pickerPrev').onclick = () => {
     const m = monthDate();

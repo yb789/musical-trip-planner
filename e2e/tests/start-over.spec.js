@@ -32,8 +32,9 @@ test("from 'Your plan is ready' and from the planner there is a way back to the 
   await expect(page.locator("#mhTitle")).toHaveText(WELCOME);
 
   // The planner itself links to the start screen.
+  // "Continue your plan" reopens the saved trip itself since 25 Dec 2026 (it used to stop at the dates window).
   await page.locator('.mh-note button[data-act="know"]').click();
-  await page.getByRole("button", { name: /^Resume my trip/ }).click();
+  await expect(page.locator("#dateOverlay")).toBeHidden();
   const home = page.getByRole("link", { name: /Start screen/ });
   await expect(home).toBeVisible();
   await home.click();

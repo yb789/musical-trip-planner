@@ -517,6 +517,12 @@
       <div class="mh-note-actions"><button type="button" class="mh-btn primary" data-act="know">Continue your plan</button><button type="button" class="mh-btn" data-act="startover">Start a new plan</button></div></div>`;
   }
 
+  // Arrived from a show page's "plan a trip around <show>" link: say that the show is remembered.
+  function linkShowNote() {
+    const g = hs.linkShow && hs.linkShow.city === hs.city && (hs.short[hs.city] || []).includes(hs.linkShow.id) && byId(hs.city, hs.linkShow.id);
+    return g ? `<div class="mh-note mh-green mh-linkshow"><div><b translate="no">♥ ${h(g.title)}</b> is on your shortlist. Pick your dates to see which days it’s playing.</div></div>` : '';
+  }
+
   function renderWelcome() {
     const saved = savedShowCount();
     const shortN = (hs.short[hs.city] || []).length;
@@ -525,6 +531,7 @@
     body.innerHTML = `<div class="mh-wrap mh-home">
       ${welcomeBackHtml(saved)}
       <div class="mh-center"><h1 id="mhTitle" class="mh-h1" tabindex="-1">Plan the shows for your trip</h1></div>
+      ${linkShowNote()}
       <div class="mh-where"><h2 class="mh-q" id="mhCityQ">Where are you going?</h2>
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
         ${CITIES.map(c => `<button type="button" class="mh-city" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}" aria-label="${c === 'london' ? 'London · West End' : 'New York · Broadway'}"><span class="mh-flag" aria-hidden="true">${c === 'london' ? '🇬🇧' : '🗽'}</span><span><b>${c === 'london' ? 'London' : 'New York'}</b><small>${c === 'london' ? 'West End' : 'Broadway'}</small></span><span class="mh-tick" aria-hidden="true">✓</span></button>`).join('')}
@@ -891,7 +898,11 @@
       if (pickDone()) planWithDates();
       else { hs.tab = 'dates'; renderWelcome(); $id('mhCal')?.scrollIntoView({ block: 'nearest' }); $id('mhTabDates')?.focus({ preventScroll: true }); }
     }
-    else if (act === 'know') goPlanner(hs.city);
+    // With no trip open yet, the saved one is reopened on its own dates (25 Dec 2026), not asked for again.
+    else if (act === 'know') {
+      const go = window.mhContinueSavedPlan;
+      if (!(state.start && state.end) && typeof go === 'function') go(() => goPlanner(hs.city)); else goPlanner(hs.city);
+    }
     // "Start a new plan" (28 Nov 2026): asks first, then clears what this browser saved: chosen shows,
     // the remembered trip, the helper's shortlist and gift mode. Tickets bought elsewhere are untouched.
     else if (act === 'startover') {
@@ -1102,24 +1113,36 @@
     hideOverlay();
   } else {
     // Deep links from the show pages: /?city=london&show=hamilton#/plan adds the show to the shortlist
-    // and opens the planner for that city.
+    // and opens the opening screen's calendar for that city (see "no dates yet" below).
     const params = new URLSearchParams(location.search);
     const linkCity = params.get('city');
     if (CITIES.includes(linkCity)) {
       hs.city = linkCity;
+      window.MH_CITY_LINK = true; // the address loses ?city= below; booking-checklist.js still needs to know
       const linkShow = params.get('show');
-      if (linkShow && byId(linkCity, linkShow) && !hs.short[linkCity].includes(linkShow)) hs.short[linkCity].push(linkShow);
+      if (linkShow && byId(linkCity, linkShow)) {
+        hs.linkShow = { city: linkCity, id: linkShow };
+        if (!hs.short[linkCity].includes(linkShow)) hs.short[linkCity].push(linkShow);
+      }
       persist();
       setPlannerCity(linkCity);
       history.replaceState(null, '', location.pathname + (location.hash || '#/plan'));
     }
-    if (!location.hash) history.replaceState(null, '', location.pathname + location.search + '#/start');
+    // 25 Dec 2026: the planner links on the guide and show pages (#/plan) arrive with no dates yet. They
+    // used to open the older dates window, where on a phone the calendar is low and Continue is below the
+    // screen; now they open the opening screen's calendar, with the link's city chosen. The one exception:
+    // back from a ticket site within 6 hours, when booking-checklist.js reopens "Book your tickets" itself.
+    const reopening = () => { try { const t = JSON.parse(localStorage.getItem('musicalPlannerTrip') || 'null'); return !CITIES.includes(linkCity) && savedShowCount() > 0 && !!(t && t.booking) && t.end >= todayISO() && Date.now() - (t.at || 0) < 6 * 60 * 60 * 1000; } catch { return false; } };
+    // A reload inside the planner is not such a link: it keeps the dates window with "Resume my trip".
+    const reloaded = () => { try { return performance.getEntriesByType('navigation')[0].type === 'reload'; } catch { return false; } };
+    const noDatesYet = location.hash === '#/plan' && !(state.start && state.end) && !reloaded() && !reopening();
+    if (!location.hash || noDatesYet) history.replaceState(null, '', location.pathname + location.search + '#/start');
     // A new visit (not a reload in the same tab) that lands on the opening screen with a plan saved is asked
     // first whether to continue it. booking-checklist.js waits for the answer (window.MH_RESUME_ASK).
     let newVisit = false;
     try { newVisit = !sessionStorage.getItem(RESUME_SEEN); sessionStorage.setItem(RESUME_SEEN, '1'); } catch {}
     const r = location.hash.replace(/^#/, '');
-    if (newVisit && !CITIES.includes(linkCity) && (r === '' || r === '/' || r === '/start') && savedShowCount() > 0) {
+    if (newVisit && !noDatesYet && !CITIES.includes(linkCity) && (r === '' || r === '/' || r === '/start') && savedShowCount() > 0) {
       window.MH_RESUME_ASK = true;
       show('resume');
     } else route();

@@ -206,7 +206,10 @@ test("day by day shows the day's slots first, then the shows of the slot pressed
 });
 
 test("changing city on the choose-dates screen changes the planner", async ({ page }) => {
-  await page.goto("/#/plan");
+  // The dates window opens from the planner ("Change dates") and from the helper; a link to /#/plan
+  // opens the opening screen's calendar since 25 Dec 2026.
+  await openPlanner(page, CITIES[0]);
+  await page.locator("#changeDatesBtn").click();
   await expect(page.locator("#continueBtn")).toBeVisible();
   await page.locator("button.city-card").filter({ hasText: "New York" }).click();
   await expect(page.locator("#continueBtn")).toContainText("Broadway");
