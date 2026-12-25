@@ -21,9 +21,11 @@ test.describe("shows with no interval", () => {
     test.skip(!LOCAL, CODE_ONLY);
     const r = inSite(`import { renderNoBreak, guide, runtimeMinutes, isPastBooking } from "./lib/site-pages.js";
       const now = Date.parse("2026-12-10T12:00:00Z");
+      // A New York show with no break and no closing date, so the test outlives any one show.
+      const short = guide("new-york").find(g => !g.closed && g.status === "running" && !g.bookingUntil && /\\bno intermission/.test(g.runtime));
       const week = { start: "2026-12-07", end: "2026-12-13", shows: [], schedule: {
-        "2026-12-12": [["SIX", "14:00"], ["SIX", "20:00"], ["Wicked", "19:00"], ["Oh, Mary!", "19:00"]] } };
-      const out = {};
+        "2026-12-12": [[short.title, "14:00"], [short.title, "20:00"], ["Wicked", "19:00"]] } };
+      const out = { short: { id: short.id, mins: runtimeMinutes(short.runtime) } };
       for (const c of ["london", "new-york"]) {
         const live = guide(c).filter(g => !g.closed && !isPastBooking(g) && g.parts !== 2 && runtimeMinutes(g.runtime));
         out[c] = { page: renderNoBreak(c, { now, week }), plain: renderNoBreak(c, { now }),
@@ -52,8 +54,10 @@ test.describe("shows with no interval", () => {
       expect(page).toContain(`href="/${c}/two-shows-one-day/"`);
       expect(plain).not.toContain("This week: starts");
     }
-    // New York: SIX's start times this week, with when each ends (1h 20m).
-    expect(r["new-york"].page).toMatch(/\/new-york\/six-the-musical\/[^]*?<td>2:00 pm \(ends about 3:20 pm\), 8:00 pm \(ends about 9:20 pm\)<\/td>/);
+    // New York: that show's start times this week, with when each ends.
+    const ends = hour => `${hour + Math.floor(r.short.mins / 60)}:${String(r.short.mins % 60).padStart(2, "0")} pm`;
+    const row = r["new-york"].page.split(`/new-york/${r.short.id}/`).slice(1).map(s => s.split("</tr>")[0]).join("");
+    expect(row).toContain(`<td>2:00 pm (ends about ${ends(2)}), 8:00 pm (ends about ${ends(8)})</td>`);
     expect(r.none).toBeNull();
   });
 });
