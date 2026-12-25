@@ -33,7 +33,7 @@ test.describe("Christmas week pages", () => {
         lastDay: christmasWeekRange(new Date("2027-01-03T10:00:00Z")).start,
         near: christmasWeekUrls(now).map(x => x.url), far: christmasWeekUrls(new Date("2026-06-01T10:00:00Z")).length,
         sitemap: sitemapXml("2026-12-05"), day: renderHolidayDay("london", "boxing-day", w1, { now, spShows }),
-        city: renderCity("london")
+        city: renderCity("london", { now })
       }));`);
     // The fortnight: Monday 21 Dec 2026 to Sunday 3 Jan 2027; after it ends, next year's.
     expect(r.range).toEqual({ year: 2026, start: "2026-12-21", end: "2027-01-03", mondays: ["2026-12-21", "2026-12-28"] });

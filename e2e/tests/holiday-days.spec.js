@@ -34,7 +34,7 @@ test.describe("Christmas & New Year day pages", () => {
         unlisted: renderHolidayDay("london", "new-years-day", null, { now }),
         dates: { nyd: holidayDate("new-years-day", now), eveAfter: holidayDate("christmas-eve", new Date("2026-12-25T10:00:00Z")) },
         near: holidayDayUrls(now).map(d => d.url), far: holidayDayUrls(new Date("2026-06-01T10:00:00Z")).length,
-        sitemap: sitemapXml("2026-11-27"), city: renderCity("london"),
+        sitemap: sitemapXml("2026-11-27"), city: renderCity("london", { now }),
         week: renderMatinees("london", data, { week: "2026-12-21", weeks: ["2026-12-21"] })
       }));`);
     // Boxing Day: title, both sessions in start-time order, finish times from the running time.
