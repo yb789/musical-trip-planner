@@ -140,42 +140,33 @@ test.describe("Cursed Child (London) is one show", () => {
 // (they need no server); the last one reads the pages the facts end up on.
 test.describe("show facts (audit of 17 Nov 2026)", () => {
   const readGuide = async city => JSON.parse(await (await import("node:fs/promises")).readFile(new URL(`../../data/shows-${city}.json`, import.meta.url), "utf8")).shows;
+  // Only facts that stay true are pinned here. Closing and booking dates of real shows are not (since
+  // 24 Dec 2026): runs get extended or cut short, and a fixed date blocked every such correction. The
+  // tests below check that each show's dates agree with each other instead.
   const FIXED = {
     london: [
-      ["the-lion-king", { bookingUntil: "2027-07-25" }],
-      ["the-book-of-mormon", { bookingUntil: "2027-03-20" }],
-      ["moulin-rouge-the-musical", { bookingUntil: "2027-07-03", runtime: "2h 45m, 1 interval" }],
-      ["operation-mincemeat", { bookingUntil: "2027-05-29", runtime: "2h 35m, 1 interval" }],
-      ["rent", { bookingUntil: "2027-05-29" }],
-      ["come-alive", { bookingUntil: "2027-08-29" }],
+      ["moulin-rouge-the-musical", { runtime: "2h 45m, 1 interval" }],
+      ["operation-mincemeat", { runtime: "2h 35m, 1 interval" }],
       ["high-school-musical", { runtime: "2h 20m, 1 interval" }],
-      // stranger-things-the-first-shadow's date was corrected again on 5 and 8 Dec 2026: see the test below.
-      ["the-hunger-games-on-stage", { bookingUntil: "2027-02-14", runtime: "2h 30m, 1 interval" }],
-      ["the-mousetrap", { bookingUntil: "2027-07-17", runtime: "2h 05m, 1 interval" }],
-      ["the-play-that-goes-wrong", { bookingUntil: "2028-01-30" }],
-      ["witness-for-the-prosecution", { bookingUntil: "2027-09-19" }],
-      ["oh-mary", { bookingUntil: "2027-06-05" }],
+      ["the-hunger-games-on-stage", { runtime: "2h 30m, 1 interval" }],
+      ["the-mousetrap", { runtime: "2h 05m, 1 interval" }],
       ["one-day", { status: "running" }],
       ["pride", { status: "running" }],
-      ["kimberly-akimbo", { bookingUntil: "2026-11-14" }],
       ["harry-potter-and-the-cursed-child", { runtime: "2h 55m, 1 interval" }],
     ],
     broadway: [
       ["harry-potter-and-the-cursed-child", { runtime: "2h 55m, 1 intermission" }],
       ["just-in-time", { runtime: "2h 30m, 1 intermission" }],
-      ["buena-vista-social-club", { bookingUntil: "2027-01-17" }],
-      // the-rocky-horror-show was extended after this audit: see the 5 Dec 2026 test below.
-      ["schmigadoon", { bookingUntil: "2027-04-04" }],
-      ["paranormal-activity", { bookingUntil: "2027-02-28", runtime: "2h 10m, 1 intermission" }],
-      ["a-few-good-men", { bookingUntil: "2027-01-10", runtime: "2h 35m, 1 intermission" }],
-      ["the-fantasticks", { bookingUntil: "2027-02-07", runtime: "2h 05m, 1 intermission" }],
+      ["paranormal-activity", { runtime: "2h 10m, 1 intermission" }],
+      ["a-few-good-men", { runtime: "2h 35m, 1 intermission" }],
+      ["the-fantasticks", { runtime: "2h 05m, 1 intermission" }],
       ["stranger-things-the-first-shadow", { runtime: "2h 45m, 1 intermission" }],
       ["galileo", { status: "running" }],
     ],
   };
 
   for (const city of ["london", "broadway"]) {
-    test(`${city}: the corrected running times, dates and statuses are in the guide data`, async () => {
+    test(`${city}: the corrected running times and statuses are in the guide data`, async () => {
       const byId = new Map((await readGuide(city)).map(s => [s.id, s]));
       for (const [id, facts] of FIXED[city]) {
         expect(byId.has(id), `${city}/${id} is in the guide`).toBe(true);
@@ -195,28 +186,22 @@ test.describe("show facts (audit of 17 Nov 2026)", () => {
         expect(s.bookingUntil, `${city}/${s.id}: "${s.dates}"`).toBe(iso);
       }
     });
-  }
 
-  // Check of 5 Dec 2026 (Audience Researcher's report, confirmed in a chat the same day):
-  // Broadway's The Rocky Horror Show was extended to 30 May 2027 (Broadway.com 2 Nov 2026, New York
-  // Theatre Guide), not 28 Feb.
-  // Stranger Things: The First Shadow in the West End: that check moved it to 27 Dec 2026, the date
-  // in the June 2026 closing news. Checked again on 8 Dec 2026 against the pages that sell it: the
-  // show's own UK site ("now booking until 23 December 2026"), ATG ("must end 23 December"; its
-  // calendar ends with two shows on Wed 23 Dec and has none on 24-27 Dec), Official London Theatre,
-  // London Box Office and London Theatre Direct all say 23 Dec. So the last performance is 23 Dec,
-  // and the helper must not offer it on 24-27 Dec.
-  test("closing dates checked on 5 and 8 Dec 2026 are in the guide data", async () => {
-    const london = new Map((await readGuide("london")).map(s => [s.id, s]));
-    const broadway = new Map((await readGuide("broadway")).map(s => [s.id, s]));
-    const st = london.get("stranger-things-the-first-shadow");
-    expect(st.bookingUntil, "London Stranger Things final performance").toBe("2026-12-23");
-    expect(st.dates).toBe("Closes 23 Dec 2026");
-    expect(st.limitedRun, "a show with an announced last date counts as closing").toBe(true);
-    const rocky = broadway.get("the-rocky-horror-show");
-    expect(rocky.bookingUntil, "Broadway Rocky Horror extension").toBe("2027-05-30");
-    expect(rocky.dates).toBe("Booking until 30 May 2027");
-  });
+    // What the visitor reads and what hides or lists a show must tell the same story, whatever the
+    // date is. "Closes" puts a show on the closing-soon page (limitedRun), "Closed" takes it off sale.
+    test(`${city}: closing words, last date and the closed and limited-run marks agree for every show`, async () => {
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+      for (const s of await readGuide(city)) {
+        const at = `${city}/${s.id}: "${s.dates}"`;
+        const text = String(s.dates || "");
+        if (s.bookingUntil) expect(new Date(`${s.bookingUntil}T12:00:00Z`).toISOString().slice(0, 10), at).toBe(s.bookingUntil);
+        if (/\b(closes|closed|until)\b.*\d{4}/i.test(text)) expect(s.bookingUntil, `${at} needs its date in bookingUntil`).toBeTruthy();
+        if (/^Closes\b/.test(text)) expect(s.limitedRun, `${at} is an announced end`).toBe(true);
+        expect(!!s.closed, `${at} and "closed" agree`).toBe(/^Closed\b/.test(text));
+        if (s.closed) expect(s.bookingUntil <= today, `${at} is closed, so its last day is not ahead`).toBe(true);
+      }
+    });
+  }
 
   test("show pages give the corrected running times", async ({ page }) => {
     test.skip(LOCAL, "show pages read Ticketmaster live");
@@ -234,16 +219,16 @@ test.describe("show facts (audit of 17 Nov 2026)", () => {
 });
 
 // Six Broadway shows that were playing but missing from the guide (added 20 Nov 2026, facts from
-// their Playbill production pages and Broadway.com). Each must be in the data with the checked facts,
-// have its own page, and be listed in the sitemap.
+// their Playbill production pages and Broadway.com). Each must be in the data with the checked facts
+// (not its closing date, which can move), have its own page, and be listed in the sitemap.
 test.describe("Broadway shows added 20 Nov 2026", () => {
   const ADDED = [
-    ["inter-alia", "Inter Alia", { venue: "Music Box Theatre", kind: "play", runtime: "1h 45m, no intermission", bookingUntil: "2027-02-21" }],
-    ["now-you-see-me-live", "Now You See Me Live", { venue: "Al Hirschfeld Theatre", kind: "spectacular", runtime: "1h 30m, no intermission", bookingUntil: "2027-01-03" }],
-    ["much-ado-about-nothing", "Much Ado About Nothing", { venue: "Winter Garden Theatre", kind: "play", runtime: "2h 20m, 1 intermission", bookingUntil: "2027-01-10" }],
-    ["downstate", "Downstate", { venue: "Booth Theatre", kind: "play", runtime: "2h 25m, 1 intermission", bookingUntil: "2027-02-14" }],
-    ["other-desert-cities", "Other Desert Cities", { venue: "Hudson Theatre", kind: "play", runtime: "2h 15m, 1 intermission", bookingUntil: "2027-01-17" }],
-    ["here-there-are-blueberries", "Here There Are Blueberries", { venue: "Ethel Barrymore Theatre", kind: "play", runtime: "1h 30m, no intermission", bookingUntil: "2027-01-10" }],
+    ["inter-alia", "Inter Alia", { venue: "Music Box Theatre", kind: "play", runtime: "1h 45m, no intermission" }],
+    ["now-you-see-me-live", "Now You See Me Live", { venue: "Al Hirschfeld Theatre", kind: "spectacular", runtime: "1h 30m, no intermission" }],
+    ["much-ado-about-nothing", "Much Ado About Nothing", { venue: "Winter Garden Theatre", kind: "play", runtime: "2h 20m, 1 intermission" }],
+    ["downstate", "Downstate", { venue: "Booth Theatre", kind: "play", runtime: "2h 25m, 1 intermission" }],
+    ["other-desert-cities", "Other Desert Cities", { venue: "Hudson Theatre", kind: "play", runtime: "2h 15m, 1 intermission" }],
+    ["here-there-are-blueberries", "Here There Are Blueberries", { venue: "Ethel Barrymore Theatre", kind: "play", runtime: "1h 30m, no intermission" }],
   ];
   const readGuide = async () => JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../../data/shows-broadway.json", import.meta.url), "utf8")).shows;
 
