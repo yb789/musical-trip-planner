@@ -55,7 +55,7 @@ async function apiHandler(name) {
   return handlers.get(name);
 }
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     let pathname = url.pathname;
@@ -99,4 +99,8 @@ http.createServer(async (req, res) => {
     if (!res.headersSent) res.statusCode = 500;
     res.end("Server error");
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`Musical Trip Planner (local copy) on http://127.0.0.1:${PORT}`));
+});
+// Node closes a connection that was idle for 5 seconds. The tests reuse connections, and when the server
+// is busy at that moment a new request can land on one being closed ("read ECONNRESET", 24 Dec 2026).
+server.keepAliveTimeout = 120000;
+server.listen(PORT, "127.0.0.1", () => console.log(`Musical Trip Planner (local copy) on http://127.0.0.1:${PORT}`));
