@@ -231,7 +231,7 @@
 <div class="gift-section"><h3>Your words</h3>
 <div class="gift-names"><div class="field"><label for="giftTo">For (optional)</label><input id="giftTo" maxlength="40" placeholder="e.g. Mum"></div>
 <div class="field"><label for="giftFrom">From (optional)</label><input id="giftFrom" maxlength="40" placeholder="e.g. Dan"></div></div>
-<div class="field"><label for="giftMsg">Message (optional)</label><textarea id="giftMsg" rows="3" maxlength="${MAX_MSG}" placeholder="Happy Christmas! Two shows, one weekend, just us."></textarea></div></div>
+<div class="field"><label for="giftMsg">Message (optional)</label><textarea id="giftMsg" rows="3" maxlength="${MAX_MSG}" placeholder="Two shows, one weekend, just us."></textarea></div></div>
 <h3>Your card</h3><div id="giftPreview" class="gift-preview" aria-live="polite"></div>
 <p id="giftWarn" class="gift-warn hidden"></p>
 <p class="small" id="giftSaveHint"></p>
