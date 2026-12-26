@@ -81,6 +81,51 @@ test.describe("Christmas week pages", () => {
     expect(r.city).toContain('href="/london/christmas-week/">Christmas week, day by day</a>');
   });
 
+  test("after Christmas the pages say New Year, and leave out the days that have passed", () => {
+    // 26 Dec 2026: /new-york/christmas-week/ said "No shows are listed on Monday 21 December ... and
+    // Thursday 24 December" (the listings drop a day once it has passed), and the Christmas Eve links
+    // led to an empty page about 2027.
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { renderChristmasWeek, renderCity, renderHolidayDay, christmasOver } from "./lib/site-pages.js";
+      const at = d => new Date(d + "T10:00:00Z");
+      const w1 = { start: "2026-12-21", end: "2026-12-27", shows: [], schedule: { "2026-12-26": [["Wicked", "19:30"]], "2026-12-27": [["Hamilton", "14:00"]] } };
+      const w2 = { start: "2026-12-28", end: "2027-01-03", shows: [], schedule: { "2026-12-28": [["Wicked", "19:30"]], "2026-12-29": [["Wicked", "19:30"], ["Hamilton", "19:30"]],
+        "2026-12-30": [["Wicked", "19:30"]], "2026-12-31": [["Wicked", "14:30"]], "2027-01-01": [], "2027-01-02": [["Wicked", "19:30"]], "2027-01-03": [["Hamilton", "14:00"]] } };
+      const page = (city, d) => renderChristmasWeek(city, [w1, w2], { now: at(d) });
+      const over = city => ["2026-06-01", "2026-12-25", "2026-12-26", "2026-12-27", "2027-01-03", "2027-01-04", "2027-12-10", "2027-12-27"].map(d => christmasOver(city, at(d)));
+      console.log(JSON.stringify({ over: [over("london"), over("new-york")],
+        boxing: page("london", "2026-12-26"), after: page("london", "2026-12-27"), ny: page("new-york", "2026-12-26"), last: page("london", "2027-01-03"),
+        city: renderCity("london", { now: at("2026-12-27") }), cityBefore: renderCity("london", { now: at("2026-12-26") }),
+        nye: renderHolidayDay("london", "new-years-eve", w2, { now: at("2026-12-27") }), gone: renderHolidayDay("london", "christmas-eve", null, { now: at("2026-12-27") }) }));`);
+    // London changes the day after Boxing Day, New York the day after Christmas Day; both change back when the fortnight ends.
+    expect(r.over).toEqual([[false, false, false, true, true, false, false, true], [false, false, true, true, true, false, false, true]]);
+    const h1 = h => h.match(/<h1[^>]*>([^<]*)/)[1];
+    expect(h1(r.boxing)).toBe("West End shows over Christmas &amp; New Year 2026–27");
+    expect(h1(r.after)).toBe("West End shows over New Year 2026–27");
+    expect(h1(r.ny)).toBe("Broadway shows over New Year 2026–27");
+    // The address and the title Google knows stay.
+    expect(r.after).toContain("<title>West End Shows Christmas Week 2026–27: Day-by-Day Schedule to New Year</title>");
+    expect(r.after).toContain('<link rel="canonical" href="https://musicaltripplanner.com/london/christmas-week/"');
+    // Only today and later: no "No shows" for a day that has passed; a real empty day still says so.
+    expect(r.after).toContain("Sunday 27 December 2026 to Sunday 3 January 2027");
+    expect(r.after).not.toMatch(/2[1-6] Dec/);
+    expect(r.after).toContain("No shows are listed on Friday 1 January.");
+    expect(r.after).toContain("What is the best day for West End shows over New Year 2026–27?");
+    expect(r.after).toContain("at least one performance from 27 December to 3 January.");
+    expect(r.boxing).toMatch(/Sat 26 Dec<br><a href="\/london\/boxing-day\/">/);
+    expect(r.last).toContain("1 West End show plays on 3 January.");
+    // Links: no day page that has already moved on to next year.
+    const nav = h => [...(h.match(/<nav class="hdnav"[\s\S]*?<\/nav>/) || [""])[0].matchAll(/href="\/(?:london|new-york)\/([a-z-]+)\/"/g)].map(m => m[1]);
+    expect(nav(r.boxing)).toEqual(["christmas-week", "boxing-day", "new-years-eve", "new-years-day"]);
+    expect(nav(r.after)).toEqual(["christmas-week", "new-years-eve", "new-years-day"]);
+    expect(nav(r.nye)).toEqual(["christmas-week", "new-years-eve", "new-years-day"]);
+    expect(nav(r.gone)).toEqual(["christmas-week", "christmas-eve", "new-years-eve", "new-years-day"]);
+    // The city page's two buttons.
+    expect(r.cityBefore).toContain('href="/london/boxing-day/">Shows over Christmas &amp; New Year</a>');
+    expect(r.city).toContain('href="/london/new-years-eve/">Shows over New Year</a>');
+    expect(r.city).toContain('href="/london/christmas-week/">New Year week, day by day</a>');
+  });
+
   test("Ticketmaster links are asked for only for the day a visitor opens", async ({ page }) => {
     // Live site, 5 Dec 2026 (right after PR #137): the page asked /api/tm-link for every one of its
     // ~540 performances as soon as it opened: slow, and a server call each (Vercel CPU paused the
@@ -124,7 +169,7 @@ test.describe("Christmas week pages", () => {
     for (const city of ["london", "new-york"]) {
       const res = await page.goto(`/${city}/christmas-week/`);
       expect(res.status(), `/${city}/christmas-week/`).toBe(200);
-      await expect(page.locator("h1")).toContainText(city === "london" ? "West End shows over Christmas" : "Broadway shows over Christmas");
+      await expect(page.locator("h1")).toContainText(city === "london" ? /West End shows over (Christmas|New Year)/ : /Broadway shows over (Christmas|New Year)/);
       await expect(page.locator(`.hdnav a[aria-current="page"][href="/${city}/christmas-week/"]`)).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `/${city}/christmas-week/ is wider than the screen`).toBe(true);
       // The page has hundreds of performances: read all SeatPlan links in one go.

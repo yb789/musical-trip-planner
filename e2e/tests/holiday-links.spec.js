@@ -91,12 +91,16 @@ test.describe("links to the Christmas & New Year day pages", () => {
       const near = await renderShow("london", "wicked", opts("2026-11-29T10:00:00Z"));
       const far = await renderShow("london", "wicked", opts("2026-06-01T10:00:00Z"));
       const ny = await renderShow("new-york", "wicked", opts("2026-11-29T10:00:00Z"));
+      const after = await renderShow("london", "wicked", opts("2026-12-27T10:00:00Z"));
       const sec = h => (h.match(/<h2 id="holidays">[\\s\\S]*?<\\/table>/) || [""])[0];
-      console.log(JSON.stringify({ near: sec(near), far: sec(far), ny: sec(ny), order: near.indexOf('id="holidays"') > near.indexOf('id="dates"') }));`);
+      console.log(JSON.stringify({ near: sec(near), far: sec(far), ny: sec(ny), after: sec(after), order: near.indexOf('id="holidays"') > near.indexOf('id="dates"') }));`);
     const rows = r.near.split("<tr>").slice(2);
     // The show name carries translate="no" (browser translation keeps names as written).
     expect(r.near).toContain('<span translate="no">Wicked</span> over Christmas &amp; New Year');
     expect(rows).toHaveLength(5);
+    // Once Christmas has passed the heading says New Year only (26 Dec 2026).
+    expect(r.after).toContain('<span translate="no">Wicked</span> over New Year</h2>');
+    expect(r.after).not.toContain("Christmas");
     // Christmas Eve: both performances with finish times; a link to the day page.
     expect(rows[0]).toContain("Christmas Eve");
     expect(rows[0]).toContain("2:30 pm (ends about 5:15 pm) and 7:30 pm (ends about 10:15 pm)");
