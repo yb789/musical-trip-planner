@@ -1,6 +1,6 @@
 // The site's pages and files outside the planner: they load, say what they should, link to the
 // planner, and their ticket links go through /go.
-import { test, expect, apiGet, reachSeller, bypassHeaders, LOCAL } from "./fixtures.js";
+import { test, expect, apiGet, reachSeller, bypassHeaders, LOCAL, START_TITLE } from "./fixtures.js";
 
 const CITIES = [
   { slug: "london", area: "West End" },
@@ -59,9 +59,11 @@ for (const city of CITIES) {
       const shows = page.locator(`.card h3 a[href^="/${city.slug}/"]`);
       expect(await shows.count()).toBeGreaterThan(10);
       await page.locator("a.btn.primary").first().click();
-      // The planner opens on the choose-dates screen with this city already selected.
-      await expect(page.locator("#continueBtn")).toBeVisible();
-      await expect(page.locator("#continueBtn")).toContainText(city.area);
+      // Since 25 Dec 2026 it opens the opening screen's calendar, with this city already selected.
+      await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
+      await expect(page.locator("button.mh-city[aria-pressed='true']")).toContainText(city.area);
+      await expect(page.locator("#mhCal")).toBeVisible();
+      await expect(page.locator("#dateOverlay #continueBtn")).not.toBeInViewport();
     });
 
     test("a show page has performance times whose links reach the seller", async ({ page, context }) => {

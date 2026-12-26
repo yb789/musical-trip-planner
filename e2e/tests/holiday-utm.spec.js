@@ -214,6 +214,6 @@ test.describe("utm_source in the visitor counter", () => {
     const plain = (await page.evaluate(() => window.__beacons)).map(b => JSON.parse(b.body)).find(b => b.event === "pageview");
     expect(plain.utm).toBe("");
     // The pages load the new counter script.
-    expect(await (await apiGet(page.request, "/about/")).text()).toContain("/events.js?v=4");
+    expect(await (await apiGet(page.request, "/about/")).text()).toContain("/events.js?v=5");
   });
 });

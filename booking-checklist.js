@@ -282,7 +282,7 @@
 
   (async function onLoad(){
     const params=new URLSearchParams(location.search);
-    if(params.has('plan')||params.has('city')||window.MH_SHARED_PLAN)return; // shared plans and show-page links win
+    if(params.has('plan')||params.has('city')||window.MH_CITY_LINK||window.MH_SHARED_PLAN)return; // shared plans and show-page links win
     const t=readTrip();
     if(!resumable(t))return;
     // While the opening question "You already have a plan" is on screen (show-helper.js, 11 Dec 2026), the

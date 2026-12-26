@@ -222,3 +222,64 @@ test("the counter accepts the opening screen's steps and the daily email shows t
   expect(line).toMatch(/^Opening screen, the two ways in: 6 planned by their dates, 4 opened "By show" and looked at Wicked.*3.*Hamilton.*1/);
   expect(r.quiet.join(" ")).not.toMatch(/Opening screen, the two ways in/);
 });
+
+// 25 Dec 2026: planner links on the guide and show pages used to open the older dates window, where on a
+// phone the calendar is low and Continue is below the screen. They now open this screen's calendar.
+test("a planner link from a guide or show page opens the calendar with its city chosen, and Plan works", async ({ page }) => {
+  await page.goto("/?city=broadway&show=wicked#/plan");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
+  await expect(page.getByRole("button", { name: "New York · Broadway", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#mhTabDates")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".mh-linkshow")).toContainText("Wicked is on your shortlist");
+  await listen(page);
+  await planFromStart(page);
+  await expect(page.locator("#dateOverlay")).toBeHidden();
+  await expect(page.locator("button.pc-slot").first()).toBeVisible({ timeout: SCHEDULE_WAIT });
+  expect(await page.evaluate(() => state.city)).toBe("broadway");
+  await expect(page.locator("#mhBanner")).toContainText("Wicked");
+  expect((await heard(page)).filter(e => e === "dates_chosen:")).toHaveLength(1);
+  // The note is about that city's show only.
+  await page.goto("/#/start");
+  await page.getByRole("button", { name: "London · West End", exact: true }).click();
+  await expect(page.locator(".mh-linkshow")).toHaveCount(0);
+});
+
+test("Open the planner (no city in the link) opens the calendar too", async ({ page }) => {
+  await page.goto("/#/plan");
+  await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
+  await expect(page.locator(".mh-linkshow")).toHaveCount(0);
+  await pickStartDates(page);
+});
+
+test("the dates window's Continue counts as chosen dates only when dates are chosen", async ({ page }) => {
+  // A reload on the planner's address keeps the dates window (links to it open the calendar instead).
+  await page.goto("/");
+  await page.evaluate(() => { history.replaceState(null, "", "/#/plan"); });
+  await page.reload();
+  await expect(page.locator("#continueBtn")).toBeVisible();
+  await listen(page);
+  await page.locator("#continueBtn").click();
+  await expect(page.locator("#dateError")).toContainText("choose both a start and end date");
+  expect(await heard(page)).toEqual([]);
+  await page.locator("#pickerNext").click();
+  await page.locator("button.picker-day:not(.past-date)").nth(3).click();
+  await page.locator("button.picker-day:not(.past-date)").nth(5).click();
+  await page.locator("#continueBtn").click();
+  await expect(page.locator("#dateOverlay")).toBeHidden();
+  expect(await heard(page)).toEqual(["dates_chosen:"]);
+  // The counter script itself no longer counts the button, so a press is never counted twice.
+  expect(await (await page.request.get("/events.js")).text()).not.toContain("continueBtn");
+});
+
+test("the daily email measures chosen dates against the people who opened the planner", () => {
+  test.skip(!LOCAL, "checks the site's code; runs with the local copy, where the site's packages are installed");
+  const r = inSite(`import { yesterdayLines } from "./lib/daily-report.js";
+    const day = "2026-12-23", ev = (event, visitors, n = visitors) => ({ day, event, n, visitors });
+    const events = [ev("pageview", 118, 167), ev("dates_chosen", 4, 11), ev("finished", 1), ev("go_click", 11, 29)];
+    const lines = planner => yesterdayLines({ date: "2026-12-24T03:00:00Z", site: { recent: { events, referrers: [], goShows: [], ...(planner ? { planner } : {}) } } });
+    console.log(JSON.stringify({ now: lines([{ day, visitors: 16 }]), none: lines([]), old: lines() }));`);
+  expect(r.now).toContain("Planner: 16 of the 118 visitors opened it (14%) → 4 chose dates (25% of those who opened it) → 1 finished a plan.");
+  expect(r.now).toContain("Ticket links, on all pages: 11 of the 118 visitors clicked one (9%), 29 clicks in all.");
+  expect(r.none.join(" ")).not.toMatch(/NaN|Infinity/);
+  expect(r.old.join(" ")).toContain("What they did: 118 visitors");
+});

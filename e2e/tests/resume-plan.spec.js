@@ -92,8 +92,24 @@ test("no question when nothing is saved, when only past shows were saved, or fro
   await expect(page.locator("#mhTitle")).toHaveText(WELCOME);
   await expect(page.getByText(ASK)).toHaveCount(0);
 
-  // A show page's "plan it" link goes to the planner as before.
+  // A show page's "plan it" link opens the calendar for that show (25 Dec 2026), with the saved plan on top.
   await seedAndOpen(page, { url: "/?city=london&show=wicked#/plan" });
   await expect(page.getByText(ASK)).toHaveCount(0);
+  await expect(page.locator("#mhTitle")).toHaveText(WELCOME);
+  await page.locator(".mh-welcome").getByRole("button", { name: "Continue your plan" }).click();
+  await expect(page.locator("#mhTitle")).toBeHidden();
+  await expect(page.locator("#dateOverlay")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Start screen/ })).toBeVisible();
+});
+
+test("back from a ticket site on the planner's address: 'Your plan is ready' reopens by itself; a show page's link wins over it", async ({ page }) => {
+  await seedAndOpen(page, { booking: true, url: "/?city=london&show=wicked#/plan" });
+  await expect(page.locator("#mhTitle")).toHaveText(WELCOME);
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeHidden();
+  await page.goto("about:blank");
+  await seedAndOpen(page, { booking: true, url: "about:blank" });
+  await page.goto("/#/plan");
+  await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
   await expect(page.locator("#mhTitle")).toBeHidden();
 });
