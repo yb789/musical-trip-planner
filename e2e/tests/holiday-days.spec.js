@@ -15,6 +15,15 @@ const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=
 const CODE_ONLY = "checks the site's code; runs with the local copy, where the site's packages are installed";
 const LONDON = ["christmas-eve", "christmas-day", "boxing-day", "new-years-eve", "new-years-day"];
 const NEW_YORK = ["christmas-eve", "christmas-day", "new-years-eve", "new-years-day"];
+const MONTH_DAY = { "christmas-eve": "12-24", "christmas-day": "12-25", "boxing-day": "12-26", "new-years-eve": "12-31", "new-years-day": "01-01" };
+// Whether that holiday of the running season (24 Dec to the Sunday after New Year's Day) is more than `days` days behind us.
+function passedThisSeason(slug, days) {
+  const now = new Date(), y = now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+  const monday = new Date(`${y}-12-24T12:00:00Z`); monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const end = new Date(monday.getTime() + 13 * 86400000).toISOString().slice(0, 10), iso = t => new Date(t).toISOString().slice(0, 10);
+  if (iso(now) > end) return false;
+  return `${slug === "new-years-day" ? y + 1 : y}-${MONTH_DAY[slug]}` < iso(now.getTime() - days * 86400000);
+}
 
 test.describe("Christmas & New Year day pages", () => {
   test("list every show of the day with times, finish times and both sellers", () => {
@@ -222,8 +231,13 @@ test.describe("Christmas & New Year day pages", () => {
         const res = await page.goto(`/${city}/${day}/`);
         expect(res.status(), `/${city}/${day}/`).toBe(200);
         await expect(page.locator("h1")).toContainText(city === "london" ? "West End shows on" : "Broadway shows on");
-        // The day links: the whole fortnight (5 Dec 2026) and one per holiday of that city, the current one marked.
-        await expect(page.locator(".hdnav a[href$='/']")).toHaveCount(days.length + 1);
+        // The day links: the whole fortnight (5 Dec 2026) and one per holiday of that city, the current one
+        // marked. While the fortnight runs, a holiday that has passed is left out (26 Dec 2026).
+        const linked = await page.locator(".hdnav a[href$='/']").evaluateAll(l => l.map(a => a.getAttribute("href").split("/")[2]));
+        expect(linked.filter(s => s !== "christmas-week" && !days.includes(s))).toEqual([]);
+        // The stored copy of a page can be up to a day and a half old, so a day that passed yesterday may still be there.
+        for (const d of days) if (d === day || !passedThisSeason(d, 0)) expect(linked, `/${city}/${day}/ links ${d}`).toContain(d);
+        for (const d of days) if (d !== day && passedThisSeason(d, 2)) expect(linked, `/${city}/${day}/ still links ${d}, which has passed`).not.toContain(d);
         await expect(page.locator(`.hdnav a[href="/${city}/christmas-week/"]`)).toHaveCount(1);
         await expect(page.locator(`.hdnav a[aria-current="page"][href="/${city}/${day}/"]`)).toHaveCount(1);
         // Getting home on New Year's Eve (10 Dec 2026): London's page only.
