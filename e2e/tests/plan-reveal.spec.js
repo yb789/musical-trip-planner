@@ -103,12 +103,20 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
 
 test("days with no show are left out of the trip at a glance", async ({ page }) => {
   await openTrip(page);
-  // A matinee on the first trip day and an evening show on the last; the day between stays empty.
+  // One show on the first trip day and one on the last; the day between stays empty. An evening show where
+  // the day has one, else a matinee: which slots have shows depends on the weekday (on Monday 4 January
+  // 2027 no London musical had a matinee, and the live test waited for one).
   const first = await page.locator("button.pc-slot[data-date]").first().getAttribute("data-date");
   const last = await page.locator("button.pc-slot[data-date]").last().getAttribute("data-date");
   expect(last > first).toBeTruthy();
-  const a = await choose(page, "matinee", first);
-  const b = await choose(page, "evening", last);
+  const slotOn = async date => {
+    const open = page.locator(`button.pc-slot.empty[data-date="${date}"]`).filter({ hasText: /Choose/ });
+    await expect(open.first()).toBeVisible();
+    const slots = await open.evaluateAll(els => els.map(e => e.dataset.slot));
+    return slots.includes("evening") ? "evening" : "matinee";
+  };
+  const a = await choose(page, await slotOn(first), first);
+  const b = await choose(page, await slotOn(last), last);
   const all = [...new Set(await page.locator("button.pc-slot[data-date]").evaluateAll(els => els.map(e => e.dataset.date)))];
   const empty = all.filter(d => d !== first && d !== last);
   expect(empty.length).toBeGreaterThan(0);
@@ -118,10 +126,10 @@ test("days with no show are left out of the trip at a glance", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Your trip at a glance" })).toBeVisible();
   expect(await box.locator(".pr-day").evaluateAll(els => els.map(e => e.dataset.date))).toEqual([first, last]);
   for (const d of empty) await expect(box.locator(`.pr-day[data-date="${d}"]`)).toHaveCount(0);
-  await expect(box.locator(`.pr-day[data-date="${a.date}"] .pr-show[data-slot="matinee"]`)).toBeVisible();
-  await expect(box.locator(`.pr-day[data-date="${b.date}"] .pr-show[data-slot="evening"]`)).toBeVisible();
+  await expect(box.locator(`.pr-day[data-date="${a.date}"] .pr-show[data-slot="${a.slot}"]`)).toBeVisible();
+  await expect(box.locator(`.pr-day[data-date="${b.date}"] .pr-show[data-slot="${b.slot}"]`)).toBeVisible();
   // On a day with one show, its other slot is still said to be free.
-  await expect(box.locator(`.pr-day[data-date="${first}"] .pr-free[data-slot="evening"]`)).toBeVisible();
+  await expect(box.locator(`.pr-day[data-date="${first}"] .pr-free[data-slot="${a.slot === "evening" ? "matinee" : "evening"}"]`)).toBeVisible();
   await expect(page.locator("#prSum")).toContainText("2 shows on 2 days");
   // The heading still gives the whole trip, first day to last.
   await expect(page.locator("#prTrip")).toContainText(/London|New York/);
