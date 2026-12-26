@@ -169,6 +169,8 @@ for (const city of CITIES) {
     // The giver's words appear on the card.
     await page.locator("#giftTo").fill("Mum");
     await page.locator("#giftFrom").fill("Dan");
+    // The example text fits any time of year (26 Dec 2026: it still said "Happy Christmas!").
+    await expect(page.locator("#giftMsg")).toHaveAttribute("placeholder", "Two shows, one weekend, just us.");
     await page.locator("#giftMsg").fill("Happy Christmas!");
     await expect(card.locator(".gc-to")).toHaveText("For Mum");
     await expect(card.locator(".gc-from")).toHaveText("With love from Dan");
