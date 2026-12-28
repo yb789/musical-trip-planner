@@ -1,4 +1,4 @@
-// GET /api/tm-link?city=london|broadway&name=<show>&date=YYYY-MM-DD&time=HH:MM[&src=holiday|weekend|mlk]
+// GET /api/tm-link?city=london|broadway&name=<show>&date=YYYY-MM-DD&time=HH:MM[&src=holiday|weekend|mlk|presidents]
 // Returns { url } — the Ticketmaster page for that exact performance, wrapped in the Impact affiliate
 // link — or { url: "" } when Ticketmaster doesn't sell it (the planner then shows no Ticketmaster button).
 // Uses the licensed Discovery API through lib/site-pages.js (same lookup as the show pages).
@@ -58,9 +58,9 @@ export default async function handler(req, res) {
   let url = "";
   if (p) {
     // subId names where the click came from: the planner (default), a Christmas & New Year day page
-    // ("holiday"), a "this weekend" page ("weekend", 15 Dec 2026) or the Martin Luther King weekend
-    // page ("mlk", 23 Dec 2026).
-    const src = ["holiday", "weekend", "mlk"].includes(q.src) ? q.src : "planner";
+    // ("holiday"), a "this weekend" page ("weekend", 15 Dec 2026), the Martin Luther King weekend
+    // page ("mlk", 23 Dec 2026) or the Presidents' Day weekend page ("presidents", 28 Dec 2026).
+    const src = ["holiday", "weekend", "mlk", "presidents"].includes(q.src) ? q.src : "planner";
     const tracked = goPath(p.url, `${src}-${show.id}`); // /go?u=…&subId1=<src>-<id> (lib/go.js adds Impact)
     if (tracked !== p.url) url = tracked; // only Ticketmaster pages get a button
   }
