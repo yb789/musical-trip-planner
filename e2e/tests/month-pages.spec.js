@@ -2,7 +2,8 @@
 // e.g. /new-york/january-2027/. People search "broadway shows january 2027" and "west end shows
 // january 2027" (Phrase Scout, 15 Dec). Each page lists, from the guide's own dates, the shows that
 // close during the month, the ones that open, and everything playing all month, plus the winter
-// ticket sale (NYC Broadway Week, Get Into London Theatre) in January and February, without dates.
+// ticket sale (NYC Broadway Week, Official London Theatre New Year Sale) in January and February, with
+// its dates in the winter they were announced for and without dates in any other.
 //
 // The first tests use the site's code (local copy only). The last opens the real pages.
 import { execFileSync } from "node:child_process";
@@ -41,7 +42,7 @@ test.describe("month pages", () => {
           opening: live.filter(g => g.status === "upcoming" && firstDate(g) >= "2027-01-01" && firstDate(g) <= "2027-01-31").map(g => g.id) };
       }
       console.log(JSON.stringify(out));`);
-    for (const [c, area, sale] of [["london", "West End", "Get Into London Theatre"], ["new-york", "Broadway", "NYC Broadway Week"]]) {
+    for (const [c, area, sale] of [["london", "West End", "Official London Theatre New Year Sale"], ["new-york", "Broadway", "NYC Broadway Week"]]) {
       const { page, feb, city, closing, opening } = r[c];
       expect(page).toContain(`<title>${area} Shows in January 2027: What&#39;s On, Closing &amp; Opening</title>`);
       expect(page).toContain(`<link rel="canonical" href="https://musicaltripplanner.com/${c}/january-2027/"`);
@@ -55,9 +56,9 @@ test.describe("month pages", () => {
       const whole = ids(section("all-month"));
       expect(whole.length).toBeGreaterThan(15);
       for (const id of [...closing, ...opening]) expect(whole).not.toContain(id);
-      // The winter sale is named, with its official page, and no made-up dates.
-      expect(page).toContain(sale);
-      expect(page).toContain("announced on");
+      // The winter sale is named near the top and in its own section.
+      expect(page).toContain(`Cheaper tickets: <a href="#tickets">${sale}</a>`);
+      expect(section("tickets")).toContain(sale);
       expect(page).toContain('"@type":"FAQPage"');
       expect(feb).toContain(`${area} shows in February 2027`);
       expect(page).toContain(`href="/${c}/february-2027/"`);
@@ -69,6 +70,33 @@ test.describe("month pages", () => {
     expect(r.march).toBeNull();
     expect(r.bad).toBeNull();
     expect(r.sitemap).not.toContain("/march-2027/");
+  });
+
+  // 28 Dec 2026: the two sales' 2027 dates, from https://www.nyctourism.com/broadway-week/ and
+  // https://officiallondontheatre.com/sale/. They belong to that winter only.
+  test("the winter sale has its 2027 dates in 2027 only", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { winterSale, renderMonthPage } from "./lib/site-pages.js";
+      const now = new Date("2026-12-28T10:00:00Z"), later = new Date("2027-12-28T10:00:00Z");
+      const both = (slug, at) => ({ ny: renderMonthPage("new-york", slug, { now: at }), london: renderMonthPage("london", slug, { now: at }) });
+      console.log(JSON.stringify({ jan: both("january-2027", now), feb: both("february-2027", now), next: both("january-2028", later),
+        march: winterSale("london", { month: 3, year: 2027 }) }));`);
+    for (const p of [r.jan, r.feb]) {
+      expect(p.ny).toContain("from Tuesday 19 January to Thursday 11 February 2027");
+      expect(p.ny).toContain("Wednesday 6 January at 10 am New York time");
+      expect(p.ny).toContain('href="https://www.nyctourism.com/broadway-week/"');
+      expect(p.london).toContain("starts on Tuesday 5 January 2027 at 10 am");
+      expect(p.london).toContain('href="https://officiallondontheatre.com/sale/"');
+    }
+    // The weekdays in the text are the real ones.
+    for (const [d, day] of [["2027-01-19", 2], ["2027-02-11", 4], ["2027-01-06", 3], ["2027-01-05", 2]]) expect(new Date(d + "T12:00:00Z").getUTCDay()).toBe(day);
+    for (const page of [r.next.ny, r.next.london]) {
+      expect(page).toContain("dates and shows are announced on its official page");
+      expect(page).not.toContain("2027 at 10 am");
+      expect(page).not.toContain("11 February 2027");
+      expect(page).not.toContain("Cheaper tickets: <a");
+    }
+    expect(r.march).toBeNull();
   });
 
   for (const [url, h1] of [["/new-york/january-2027/", "Broadway shows in January 2027"], ["/london/january-2027/", "West End shows in January 2027"]]) {
