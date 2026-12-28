@@ -377,7 +377,10 @@
 
   function bannerHtml(){
     const on=giftMode();
-    return `<div class="gift-banner${on?' on':''}" role="region" aria-label="Christmas gift"><div class="gb-text"><b>🎁 Giving a theatre trip for Christmas?</b> <span>Plan the shows here, book the tickets from the ticket seller, then print a gift card to wrap.</span><span class="gb-on">You're planning a gift: pick the city and the trip dates, then choose the shows.</span></div><div class="gb-actions"><button type="button" class="gb-start">Plan a gift trip →</button><a class="gb-how" href="/guides/theatre-trip-gift/">How it works</a></div></div>`;
+    // Outside the Christmas weeks the banner only shows in gift mode (from the gift guide), and the
+    // gift can be for a birthday or anything else.
+    const xmas=giftSeason();
+    return `<div class="gift-banner${on?' on':''}" role="region" aria-label="${xmas?'Christmas gift':'Theatre trip gift'}"><div class="gb-text"><b>🎁 ${xmas?'Giving a theatre trip for Christmas?':'Giving a theatre trip as a gift?'}</b> <span>Plan the shows here, book the tickets from the ticket seller, then print a gift card to wrap.</span><span class="gb-on">You're planning a gift: pick the city and the trip dates, then choose the shows.</span></div><div class="gb-actions"><button type="button" class="gb-start">Plan a gift trip →</button><a class="gb-how" href="/guides/theatre-trip-gift/">How it works</a></div></div>`;
   }
   function addBanner(){
     const wrap=document.querySelector('#mhBody .mh-wrap');

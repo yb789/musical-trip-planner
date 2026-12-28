@@ -297,7 +297,7 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await page.goto("/?gift=1");
   const banner = page.locator(".gift-banner");
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText("Giving a theatre trip for Christmas?");
+  await expect(banner).toContainText(season.now ? "Giving a theatre trip for Christmas?" : "Giving a theatre trip as a gift?");
   await expect(banner).toHaveClass(/\bon\b/);
   await expect(banner.locator(".gb-on")).toContainText("You're planning a gift");
   await expect(banner.locator("a.gb-how")).toHaveAttribute("href", "/guides/theatre-trip-gift/");
@@ -350,9 +350,28 @@ test("people find it: Christmas banner on the opening screen, gift mode, and the
   await expect(page.locator("#giftTitle")).toBeHidden();
 });
 
+// 28 Dec 2026: a birthday pin links to the gift guide, and its button opens the start screen in gift
+// mode at any time of year, so the banner may name Christmas only in the Christmas weeks.
+test("the start screen's gift banner names Christmas only from 15 Nov to 24 Dec", async ({ page }) => {
+  for (const [day, words, label] of [
+    ["2027-01-04T10:00:00Z", "Giving a theatre trip as a gift?", "Theatre trip gift"],
+    ["2027-12-01T10:00:00Z", "Giving a theatre trip for Christmas?", "Christmas gift"],
+  ]) {
+    await page.clock.setFixedTime(new Date(day));
+    await page.goto("/?gift=1");
+    const banner = page.locator(".gift-banner");
+    await expect(banner.locator(".gb-text b"), day).toContainText(words);
+    await expect(banner, day).toHaveAttribute("aria-label", label);
+  }
+});
+
 test("the gift guide explains it, shows both cards and starts gift mode", async ({ page }) => {
   await page.goto("/guides/theatre-trip-gift/");
-  await expect(page.locator("h1")).toHaveText("Give a theatre trip for Christmas");
+  await expect(page.locator("h1")).toHaveText("Give a theatre trip as a gift");
+  // It fits any time of year (28 Dec 2026): no Christmas in the title or on the example cards.
+  await expect(page).toHaveTitle("Give a theatre trip as a gift | Musical Trip Planner");
+  await expect(page.locator("main")).toContainText("your birthday weekend");
+  await expect(page.locator(".gift-examples")).not.toContainText("Christmas");
   await expect(page.locator(".gift-steps li")).toHaveCount(4);
   await expect(page.locator(".gift-steps li").nth(1)).toContainText("Musical Trip Planner doesn't sell tickets");
   await expect(page.locator(".gift-examples .gift-card")).toHaveCount(2);
