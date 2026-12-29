@@ -5,7 +5,8 @@ import { holidayDayUrls } from './lib/site-pages.js';
 const file = 'index.html';
 let s = fs.readFileSync(file, 'utf8');
 const css = fs.readFileSync('show-helper.css', 'utf8');
-const js = fs.readFileSync('show-helper.js', 'utf8');
+// home-sky.js: the drawn skyline at the top of the opening screen.
+const js = fs.readFileSync('home-sky.js', 'utf8') + '\n' + fs.readFileSync('show-helper.js', 'utf8');
 const guide = {
   london: JSON.parse(fs.readFileSync('data/shows-london.json', 'utf8')),
   broadway: JSON.parse(fs.readFileSync('data/shows-broadway.json', 'utf8'))
@@ -30,7 +31,8 @@ const nyLinks = newYear.length ? ' · New Year: ' + newYear.map(d => `<a href="$
 s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, (m, a, b) => `${a}<p id="mh-browse" class="small">Browse: <a href="/london/">West End musicals</a> · <a href="/new-york/">Broadway musicals</a> · <a href="/guides/">Theatre trip guides</a>${nyLinks}</p>${b}`);
 // The "Find a show by name" box on the opening screen (static/show-search.js, shared with the site pages).
 s = s.replace(/\s*<script id=["']show-search-script["'][^>]*><\/script>/gi, '');
-s = s.replace('</head>', `<script id="show-search-script" defer src="/show-search.js?v=2"></script>\n<script id="show-helper-flag">window.MH_SHARED_PLAN=/[?&]plan=/.test(location.search)</script>\n<style id="show-helper-style">\n${css}\n</style>\n</head>`);
+s = s.replace(/\s*<link id=["']mh-font["'][^>]*>/gi, '');
+s = s.replace('</head>', `<link id="mh-font" rel="preload" href="/fonts/fraunces-700-latin.woff2" as="font" type="font/woff2" crossorigin>\n<script id="show-search-script" defer src="/show-search.js?v=2"></script>\n<script id="show-helper-flag">window.MH_SHARED_PLAN=/[?&]plan=/.test(location.search)</script>\n<style id="show-helper-style">\n${css}\n</style>\n</head>`);
 s = s.replace('</body>', `<script id="show-helper-script">\nwindow.SHOW_GUIDE=${data};\n${js}\n</script>\n</body>`);
 
 fs.writeFileSync(file, s);

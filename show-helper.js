@@ -310,18 +310,23 @@
   const pickDone = () => !!(hs.pick.start && hs.pick.end);
 
   // The month calendar: one at a time on the screen (the "By my dates" tab, or inside a show's card).
+  // The current month opens on this week and always shows five weeks, running on into the next month
+  // (29 Dec 2026: at the end of December it was a page of grey past days). Every other month is shown whole.
   function calHtml() {
     const [y, m] = hs.month.split('-').map(Number);
     const first = new Date(y, m - 1, 1, 12);
-    const days = new Date(y, m, 0).getDate();
     const lead = (first.getDay() + 6) % 7;
     const today = todayISO();
+    const now = hs.month === today.slice(0, 7);
+    const from = now ? addDays(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7)) : isoOf(first);
+    const days = now ? 35 : new Date(y, m, 0).getDate();
+    const to = addDays(from, days - 1);
+    const { start, end } = hs.pick;
     const cells = [];
-    for (let i = 0; i < lead; i++) cells.push('<span class="mh-day-blank"></span>');
-    for (let d = 1; d <= days; d++) {
-      const iso = `${hs.month}-${String(d).padStart(2, '0')}`;
+    if (!now) for (let i = 0; i < lead; i++) cells.push('<span class="mh-day-blank"></span>');
+    for (let i = 0; i < days; i++) {
+      const iso = addDays(from, i);
       const past = iso < today;
-      const { start, end } = hs.pick;
       const cls = ['mh-day'];
       if (past) cls.push('past');
       if (iso === today) cls.push('today');
@@ -329,10 +334,15 @@
       if (iso === end) cls.push('end');
       if (start && end && iso > start && iso < end) cls.push('in');
       const on = iso === start || iso === end || (start && end && iso > start && iso < end);
-      cells.push(`<button type="button" class="${cls.join(' ')}" data-act="day" data-date="${iso}"${past ? ' disabled' : ''} aria-pressed="${!!on}" aria-label="${h(new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}">${d}</button>`);
+      const day = new Date(iso + 'T12:00:00');
+      // Small words under the number: today, and the month's name on the day a new month starts.
+      const tag = iso === today ? 'today' : now && !past && day.getDate() === 1 ? day.toLocaleDateString('en-GB', { month: 'short' }) : '';
+      cells.push(`<button type="button" class="${cls.join(' ')}" data-act="day" data-date="${iso}"${past ? ' disabled' : ''} aria-pressed="${!!on}" aria-label="${h(day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}">${day.getDate()}${tag ? `<small>${h(tag)}</small>` : ''}</button>`);
     }
     const canBack = hs.month > today.slice(0, 7);
-    const label = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    const monthOf = (d, opts) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', opts);
+    const toLabel = monthOf(to, { month: 'long', year: 'numeric' });
+    const label = to.slice(0, 7) === hs.month ? toLabel : `${monthOf(today, { month: 'long' })} – ${toLabel}`;
     return `<div class="mh-cal" id="mhCal">
       <div class="mh-cal-head"><button type="button" id="mhPrev" data-act="month" data-step="-1" aria-label="Previous month"${canBack ? '' : ' disabled'}>‹</button><b id="mhMonth" aria-live="polite">${h(label)}</b><button type="button" id="mhNext" data-act="month" data-step="1" aria-label="Next month">›</button></div>
       <div class="mh-cal-wd" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
@@ -527,21 +537,24 @@
     const saved = savedShowCount();
     const shortN = (hs.short[hs.city] || []).length;
     const typed = hs.show ? '' : ($id('mhSearch')?.querySelector('input')?.value || '');
-    const tab = (id, icon, label, sub) => `<button type="button" role="tab" id="mhTab${id === 'dates' ? 'Dates' : 'Show'}" data-act="tab" data-tab="${id}" aria-selected="${hs.tab === id}" aria-controls="mhPanel" tabindex="${hs.tab === id ? 0 : -1}"><b>${icon} ${label}</b><small>${sub}</small></button>`;
-    body.innerHTML = `<div class="mh-wrap mh-home">
-      ${welcomeBackHtml(saved)}
-      <div class="mh-center"><h1 id="mhTitle" class="mh-h1" tabindex="-1">Plan the shows for your trip</h1></div>
-      ${linkShowNote()}
+    const tab = (id, label, sub) => `<button type="button" role="tab" id="mhTab${id === 'dates' ? 'Dates' : 'Show'}" data-act="tab" data-tab="${id}" aria-selected="${hs.tab === id}" aria-controls="mhPanel" tabindex="${hs.tab === id ? 0 : -1}"><b>${label}</b><small>${sub}</small></button>`;
+    const notes = welcomeBackHtml(saved) + linkShowNote();
+    // "City at dusk" (29 Dec 2026): the chosen city's skyline with the title on it (home-sky.js). The city
+    // cards overlap the picture, unless a note (Welcome back, a show from a link) stands between them.
+    body.innerHTML = `<div class="mh-hero" data-sky="${hs.city}">${homeSky(hs.city)}
+      <div class="mh-hero-in"><p class="mh-hero-brand">Musical Trip Planner</p><h1 id="mhTitle" class="mh-h1" tabindex="-1">Plan the shows for your trip</h1></div></div>
+    <div class="mh-wrap mh-home${notes ? '' : ' mh-lift'}">
+      ${notes}
       <div class="mh-where"><h2 class="mh-q" id="mhCityQ">Where are you going?</h2>
       <div class="mh-cities" role="group" aria-labelledby="mhCityQ">
-        ${CITIES.map(c => `<button type="button" class="mh-city" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}" aria-label="${c === 'london' ? 'London · West End' : 'New York · Broadway'}"><span class="mh-flag" aria-hidden="true">${c === 'london' ? '🇬🇧' : '🗽'}</span><span><b>${c === 'london' ? 'London' : 'New York'}</b><small>${c === 'london' ? 'West End' : 'Broadway'}</small></span><span class="mh-tick" aria-hidden="true">✓</span></button>`).join('')}
+        ${CITIES.map(c => `<button type="button" class="mh-city" data-act="city" data-city="${c}" aria-pressed="${hs.city === c}" aria-label="${c === 'london' ? 'London · West End' : 'New York · Broadway'}"><span><b>${c === 'london' ? 'London' : 'New York'}</b><small>${c === 'london' ? 'West End' : 'Broadway'}</small></span><span class="mh-tick" aria-hidden="true">✓</span></button>`).join('')}
       </div></div>
       <div class="mh-paths">
-        <div class="mh-tabs" role="tablist" aria-label="How do you want to start?">${tab('dates', '📅', 'By my dates', 'See what’s on each day')}${tab('show', '🔍', 'By show', 'I know what I want')}</div>
+        <div class="mh-tabs" role="tablist" aria-label="How do you want to start?">${tab('dates', 'By my dates', 'See what’s on each day')}${tab('show', 'By show', 'I know what I want')}</div>
         <div class="mh-panel" id="mhPanel" role="tabpanel" aria-labelledby="${hs.tab === 'dates' ? 'mhTabDates' : 'mhTabShow'}">${hs.tab === 'dates' ? datesPanel() : showPanel()}</div>
       </div>
       <p class="mh-help">Not sure what to see? <button type="button" class="mh-linkbtn" data-act="help">Help me choose</button> <span>(3 quick questions)</span></p>
-      ${shortN ? `<div class="mh-note mh-green"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
+      ${shortN ? `<div class="mh-note mh-green mh-shortnote"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
       <div class="mh-kinds" role="group" aria-labelledby="mhKindsQ">
@@ -740,6 +753,7 @@
 
   function show(screen) {
     hs.screen = screen;
+    overlay.dataset.screen = screen;
     overlay.classList.remove('hidden');
     document.body.classList.add('mh-open');
     if (screen !== 'welcome' && screen !== 'resume') loadPrices(hs.city);
