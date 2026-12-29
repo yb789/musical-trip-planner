@@ -18,9 +18,15 @@
   function shortDate(d){return fmt(d,{weekday:'short',day:'numeric',month:'short'})}
   function title(c){return typeof cleanShowTitle==='function'?cleanShowTitle(c.name):c.name}
   function venueOf(c){try{return c.venue||showMeta(c.name).venue||''}catch(e){return c.venue||''}}
-  function priceOf(c,d){
+  // 29 Dec 2026 (Yuval: SeatPlan was cheaper than the "from $" here): the price is Broadway.com's or London
+  // Box Office's own, so it stands only where the one button opens that same site. Next to SeatPlan,
+  // Ticketmaster or London Theatre Direct it would name a price those sellers don't have.
+  const PRICE_SITE=/^https:\/\/([a-z0-9-]+\.)*(londonboxoffice\.co\.uk|broadway\.com)\//i;
+  function opensPriceSite(s){try{const u=new URL(s.url,location.origin);return PRICE_SITE.test(u.pathname==='/go'?u.searchParams.get('u')||'':u.href)}catch(e){return false}}
+  function priceOf(c,d,list){
     try{const e=(current().schedule[d]||[]).find(x=>x[0]===c.name&&x[1]===c.time);const m=e&&e[2];
-      if(m&&m.soldOut)return 'Sold out on '+(PRICE_SRC[state.city]||'the listing');return m&&m.from?'from '+m.from:'';}catch(e){return ''}
+      if(m&&m.soldOut)return 'Sold out on '+(PRICE_SRC[state.city]||'the listing');
+      return m&&m.from&&list.length&&list.every(opensPriceSite)?'from '+m.from:'';}catch(e){return ''}
   }
   function partOf(c,d){try{return typeof partLabel==='function'?partLabel(c.name,c.time,d):''}catch(e){return ''}}
 
@@ -168,8 +174,8 @@
     const done=list.filter(r=>isBooked(r.c)).length;
     let h=`<div class="book-progress"><b>${done} of ${list.length}</b> booked${done===list.length?' — all set, enjoy the shows!':''}<span class="book-bar"><span style="width:${Math.round(100*done/list.length)}%"></span></span></div><ol class="book-rows">`;
     for(const {d,session,c} of list){
-      const booked=isBooked(c);const part=partOf(c,d);const price=booked?'':priceOf(c,d);
-      const sl=booked?[]:sellers(c,d,'book');
+      const booked=isBooked(c);const part=partOf(c,d);
+      const sl=booked?[]:sellers(c,d,'book');const price=booked?'':priceOf(c,d,sl);
       const buy=sl.map(s=>`<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"><span>${sellerVerb(s)}${esc(sellerLabel(s))} ↗</span></button>`).join('');
       let status;
       if(c.bookingReference)status=`<span class="book-badge">✓ Booked · ${esc(c.bookingReference)}${c.seat?` · Seat ${esc(c.seat)}`:''}</span><button type="button" class="book-confirm">Edit confirmation</button>`;
