@@ -175,7 +175,6 @@ body.mh-open{overflow:hidden}
 .mh-home .mh-q{text-align:left;margin:0 0 8px;font:800 16px/1.3 Inter,system-ui,sans-serif}
 .mh-home .mh-cities{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mh-home .mh-cities .mh-city{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:68px;padding:10px 14px;text-align:left;border:2px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink)}
-.mh-city .mh-flag{font-size:26px;line-height:1}
 .mh-city b{display:block;font-size:19px;font-weight:800}
 .mh-city small{display:block;font-size:13px;color:var(--muted);font-weight:600}
 .mh-city .mh-tick{position:absolute;top:8px;right:12px;font-weight:900;color:var(--accent);opacity:0}
@@ -274,3 +273,76 @@ body.mh-open{overflow:hidden}
 /* 20 Dec 2026: SeatPlan has no tickets for that date; still opens SeatPlan's show page (other dates). */
 .mh-perf-buy.sp-soldout{background:#e6e3e3!important;color:#5a5555!important;border:1px dashed #a9a2a2}
 .mh-perf-alt[data-soldout]{color:#6d6666}
+
+/* ---- "City at dusk" (29 Dec 2026, Yuval's choice B): a drawn skyline of the chosen city (home-sky.js), the
+   title in Fraunces (static/fonts, SIL Open Font License), and on a computer the calendar beside the city choice.
+   Only the opening screen: the other screens keep their colours. ---- */
+@font-face{font-family:Fraunces;font-weight:700;font-style:normal;font-display:swap;src:url(/fonts/fraunces-700-latin.woff2) format("woff2")}
+.mh-overlay[data-screen="welcome"]{--bg:#fff1e4;--paper:#fff;--line:#ecd9cb;--accent:#c42845;--green:#3a1552;--mh-ground:#2b0f40;--mh-soft:#fde3e5;--mh-serif:Fraunces,Georgia,serif}
+body[data-city="broadway"] .mh-overlay[data-screen="welcome"]{--bg:#eaf3ff;--line:#cbdaf0;--accent:#0f5fd0;--green:#0e1f5b;--mh-ground:#0a1236;--mh-soft:#dceaff}
+.mh-overlay[data-screen="welcome"] .mh-top{display:none}
+.mh-overlay[data-screen="welcome"] .mh-scroll{padding:0 0 calc(40px + env(safe-area-inset-bottom))}
+.mh-hero{position:relative;overflow:hidden;height:300px;color:#fff;background:linear-gradient(#3a1552,#b53a6a 55%,#f09a62 76%)}
+.mh-hero[data-sky="broadway"]{background:linear-gradient(#14226b,#3b57c4 55%,#7ea6f5 76%)}
+.mh-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:78px;background:var(--mh-ground)}
+.mh-sky{position:absolute;bottom:0;display:block;z-index:1}
+.mh-sky-phone{display:none;left:0;width:100%;height:100%}
+.mh-sky-wide{left:min(calc(50% - 1000px),calc(100% - 1600px))}
+.mh-hero-in{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:22px 24px 0;box-sizing:content-box}
+.mh-hero-brand{margin:0;font-size:18px;font-weight:700}
+.mh-hero .mh-h1{margin-top:12px;font:700 48px/1.06 var(--mh-serif);text-shadow:0 2px 10px rgba(30,10,50,.55)}
+.mh-overlay .mh-home{max-width:1080px;padding:24px 24px 0;box-sizing:content-box}
+.mh-home.mh-lift .mh-where{position:relative;z-index:3;margin-top:-90px}
+.mh-home.mh-lift .mh-q#mhCityQ{color:#fff}
+/* A returning visitor's card (or the note of a show from a link) overlaps the picture the same way. */
+.mh-home:not(.mh-lift)>.mh-note:first-child{position:relative;z-index:3;margin-top:-78px}
+.mh-home .mh-cities .mh-city{border-color:transparent;box-shadow:0 6px 16px rgba(40,20,60,.16)}
+.mh-home .mh-cities .mh-city[aria-pressed="true"]{border-color:transparent;background:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(40,20,60,.24)}
+.mh-home .mh-city[aria-pressed="true"] :is(b,small,.mh-tick){color:#fff}
+.mh-home .mh-tabs{gap:0;padding:0;border-radius:0;background:none;border-bottom:2px solid var(--line)}
+.mh-home .mh-tabs [role="tab"]{border-radius:0;color:var(--ink)}
+.mh-home .mh-tabs [role="tab"][aria-selected="true"]{background:none;color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.mh-home .mh-cal{border-color:transparent;border-radius:18px;box-shadow:0 6px 16px rgba(40,20,60,.1)}
+.mh-home :is(.mh-cal-head b,.mh-today-h,.mh-showcard h3){font-family:var(--mh-serif)}
+.mh-home .mh-day{position:relative}
+.mh-day small{position:absolute;left:0;right:0;bottom:1px;font-size:10px;font-weight:700;line-height:1;color:var(--accent)}
+.mh-home .mh-day:hover:not(:disabled):not(.start):not(.end),.mh-home .mh-day.in{background:var(--mh-soft)}
+.mh-home .mh-day.today{text-decoration:none}
+.mh-home .mh-day.start,.mh-home .mh-day.end{background:var(--accent)}
+.mh-home :is(.start,.end) small{color:#fff}
+/* Before the dates are picked the button is a hint; it turns to the city's colour when it can be pressed. */
+.mh-home .mh-plan-btn{background:var(--accent);box-shadow:0 6px 18px rgba(40,20,60,.28)}
+.mh-home .mh-plan-btn:disabled{background:var(--green);color:#fff;font-size:16px}
+.mh-home .mh-today{border-color:transparent;border-radius:18px;box-shadow:0 6px 16px rgba(40,20,60,.1)}
+.mh-home .mh-kind:has(input:checked){background:var(--mh-soft)}
+@media (min-width:1000px){
+  .mh-overlay .mh-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-rows:repeat(8,auto) 1fr;column-gap:40px;row-gap:0}
+  .mh-home>*{grid-column:1;margin-bottom:16px}
+  .mh-home>.mh-paths{display:contents}
+  .mh-home>.mh-welcome{grid-row:1;grid-column:1/-1}
+  .mh-home>.mh-linkshow{grid-row:2;grid-column:1/-1}
+  .mh-home>.mh-where{grid-row:3}
+  .mh-home .mh-tabs{grid-row:4;grid-column:1;margin-bottom:16px}
+  .mh-home>.mh-help{grid-row:5}
+  .mh-home>.gift-banner{grid-row:6;margin-bottom:16px}
+  .mh-home>.mh-shortnote{grid-row:7}
+  .mh-home>.mh-today{grid-row:8}
+  .mh-home .mh-panel{grid-column:2;grid-row:3/10;align-self:start;margin-bottom:24px}
+  .mh-home>#mhKindsQ{grid-row:10;grid-column:1/-1;text-align:center}
+  .mh-home>.mh-kinds{grid-row:11;grid-column:1/-1}
+  .mh-home>.mh-kinds-note{grid-row:12;grid-column:1/-1}
+  .mh-home>.mh-browse{grid-row:13;grid-column:1/-1}
+  .mh-home .mh-day{min-height:44px}
+}
+@media (max-width:999px){.mh-overlay .mh-home,.mh-hero-in{max-width:620px}.mh-hero .mh-h1{max-width:330px;font-size:40px}}
+@media (max-width:600px){
+  .mh-hero{height:202px}
+  .mh-hero::after{height:60px}
+  .mh-sky-phone{display:block}.mh-sky-wide{display:none}
+  .mh-hero-in{padding:9px 16px 0}
+  .mh-hero-brand{font-size:15px}
+  .mh-hero .mh-h1{margin-top:4px;max-width:210px;font-size:26px}
+  .mh-overlay .mh-home{padding:14px 16px 0}
+  .mh-home.mh-lift .mh-where{margin-top:-68px}
+  .mh-home:not(.mh-lift)>.mh-note:first-child{margin-top:-62px}
+}

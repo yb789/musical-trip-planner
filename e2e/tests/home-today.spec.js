@@ -60,7 +60,12 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   const know = await page.locator("#mhPlanBtn").boundingBox();
   const help = await page.locator('.mh-help [data-act="help"]').boundingBox();
   const today = await box.boundingBox();
-  expect(know.y + know.height).toBeLessThanOrEqual(today.y);
+  // On a computer the calendar is beside the list since 29 Dec 2026 ("City at dusk"), and starts above it.
+  if (page.viewportSize().width >= 1000) {
+    const cal = await page.locator("#mhCal").boundingBox();
+    expect(cal.x).toBeGreaterThanOrEqual(today.x + today.width);
+    expect(cal.y).toBeLessThan(today.y);
+  } else expect(know.y + know.height).toBeLessThanOrEqual(today.y);
   expect(help.y + help.height).toBeLessThanOrEqual(today.y);
   // The show types are still on the screen, after the list.
   await expect(page.locator("#mhKindsQ")).toBeVisible();

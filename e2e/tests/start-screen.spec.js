@@ -8,6 +8,7 @@
 //    button through /go, without being asked for dates. "My dates" narrows the list to the trip
 //    ("if you choose by show how will it know for what dates?"). Nothing pushes extra shows.
 //  - A returning visitor's "Welcome back" card is at the top.
+//  - The look is "City at dusk" (29 Dec 2026, Yuval: "the home page now looks very dull", then choice B).
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const listen = page => page.evaluate(() => { window.__ev = []; window.mtpTrack = (ev, extra) => window.__ev.push(`${ev}:${(extra || {}).show || ""}`); });
 const heard = page => page.evaluate(() => window.__ev);
 
-test("the opening screen: city cards, two tabs, the whole month, By my dates first", async ({ page }) => {
+test("the opening screen: city cards, two tabs, the calendar, By my dates first", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#mhTitle")).toHaveText(START_TITLE);
   await expect(page.getByText("Where are you going?")).toBeVisible();
@@ -41,12 +42,14 @@ test("the opening screen: city cards, two tabs, the whole month, By my dates fir
   await expect(page.locator("#mhTabDates")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#mhTabShow")).toHaveAttribute("aria-selected", "false");
 
-  // The whole month: every day of it is a button; past days can't be picked.
+  // Five whole weeks from this week's Monday (29 Dec 2026; before that the current month, which was mostly
+  // grey past days at its end); past days can't be picked.
   const now = new Date();
-  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  await expect(page.locator("#mhCal button.mh-day")).toHaveCount(days);
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7, 12);
+  await expect(page.locator("#mhCal button.mh-day")).toHaveCount(35);
+  await expect(page.locator("#mhCal button.mh-day").first()).toHaveAttribute("data-date", iso(monday));
   await expect(page.locator("#mhCal button.mh-day.today")).toHaveAttribute("data-date", iso(now));
-  if (now.getDate() > 1) await expect(page.locator("#mhCal button.mh-day").first()).toBeDisabled();
+  if (now.getDay() !== 1) await expect(page.locator("#mhCal button.mh-day").first()).toBeDisabled();
   await expect(page.locator("#mhPrev")).toBeDisabled(); // nothing to plan before this month
   await page.locator("#mhNext").click();
   await expect(page.locator("#mhCal button.mh-day:not([disabled])")).toHaveCount(new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate());
@@ -201,8 +204,11 @@ test("a returning visitor's Welcome back card is at the top of the opening scree
   await expect(card.locator("li")).toHaveCount(2);
   await expect(card.locator("li").filter({ hasText: "Wicked" })).toContainText("✓ Booked");
   await expect(card.locator("li").filter({ hasText: "Hamilton" })).toContainText("not booked yet");
-  const top = await card.boundingBox(), title = await page.locator("#mhTitle").boundingBox();
-  expect(top.y).toBeLessThan(title.y);
+  // Since the skyline (29 Dec 2026) the title is on the picture, so the card comes right under it, before
+  // the city choice.
+  const top = await card.boundingBox(), cities = await page.locator(".mh-cities").boundingBox();
+  expect(top.y).toBeLessThan(cities.y);
+  expect(top.y).toBeLessThan(page.viewportSize().height / 2);
   await card.getByRole("button", { name: "Continue your plan" }).click();
   await expect(page.locator("#helperOverlay")).toBeHidden();
 });
@@ -282,4 +288,49 @@ test("the daily email measures chosen dates against the people who opened the pl
   expect(r.now).toContain("Ticket links, on all pages: 11 of the 118 visitors clicked one (9%), 29 clicks in all.");
   expect(r.none.join(" ")).not.toMatch(/NaN|Infinity/);
   expect(r.old.join(" ")).toContain("What they did: 118 visitors");
+});
+
+// 29 Dec 2026, Yuval: "the home page now looks very dull". On that day 28 of the 31 days shown were past.
+test("at the end of a month the calendar runs on into the next one", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 12));
+  await page.goto("/");
+  const days = page.locator("#mhCal button.mh-day");
+  await expect(days).toHaveCount(35);
+  await expect(days.first()).toHaveAttribute("data-date", "2026-12-28");
+  await expect(days.last()).toHaveAttribute("data-date", "2027-01-31");
+  await expect(page.locator("#mhCal button.mh-day[disabled]")).toHaveCount(1); // only Monday the 28th is past
+  await expect(page.locator("#mhMonth")).toHaveText("December – January 2027");
+  await expect(page.locator('#mhCal [data-date="2026-12-29"] small')).toHaveText("today");
+  await expect(page.locator('#mhCal [data-date="2027-01-01"] small')).toHaveText("Jan");
+  // A trip over New Year is picked without turning the page.
+  await page.locator('#mhCal [data-date="2026-12-30"]').click();
+  await page.locator('#mhCal [data-date="2027-01-02"]').click();
+  await expect(page.locator("#mhCal button.mh-day.in")).toHaveCount(2);
+  await expect(page.locator("#mhPlanBtn")).toContainText("Plan 30 Dec – 2 Jan");
+  // The next month is shown whole, and back returns to this week.
+  await page.locator("#mhNext").click();
+  await expect(page.locator("#mhMonth")).toHaveText("January 2027");
+  await expect(days).toHaveCount(31);
+  await page.locator("#mhPrev").click();
+  await expect(days.first()).toHaveAttribute("data-date", "2026-12-28");
+});
+
+test("the picture is the chosen city's skyline, and on a computer the calendar is beside the city choice", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.locator(".mh-hero");
+  await expect(hero).toHaveAttribute("data-sky", "london");
+  await expect(hero.locator("svg:visible")).toHaveCount(1); // the tall or the wide picture, never both
+  await expect(hero.locator("#mhTitle")).toBeVisible();
+  await page.locator('button.mh-city[data-city="broadway"]').click();
+  await expect(hero).toHaveAttribute("data-sky", "broadway");
+  // The title's font comes from the site itself.
+  expect(await page.evaluate(() => document.fonts.load('700 20px Fraunces').then(f => f.length))).toBe(1);
+  const city = await page.locator(".mh-cities").boundingBox(), cal = await page.locator("#mhCal").boundingBox();
+  if (page.viewportSize().width >= 1000) expect(cal.x).toBeGreaterThan(city.x + city.width);
+  else expect(cal.y).toBeGreaterThan(city.y + city.height);
+  expect(await page.locator("#mhScroll").evaluate(el => el.scrollWidth - el.clientWidth), "no sideways scrolling").toBeLessThanOrEqual(0);
+  // The other screens keep the plain top bar.
+  await page.locator('[data-act="help"]').click();
+  await expect(page.locator(".mh-hero")).toHaveCount(0);
+  await expect(page.locator(".mh-top")).toBeVisible();
 });
