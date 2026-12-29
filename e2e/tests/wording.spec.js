@@ -66,7 +66,10 @@ test("planner wording: plain status and filter, Matinee free, seller buttons, sa
     const id = await b.getAttribute("data-seller");
     const name = { ltd: "London Theatre Direct", seatplan: "SeatPlan", ticketmaster: "Ticketmaster" }[id];
     if (!name) continue;
-    expect(await shown(b)).toBe(`${id === "seatplan" ? "Compare on" : "Buy on"} ${name} ↗`);
+    // Since 29 Dec 2026 London Theatre Direct's button can carry its own price (ltd-prices.spec.js); on the
+    // deployed site that price is live, so it may or may not be there. Nothing else may be added.
+    const text = await shown(b);
+    expect(id === "ltd" ? text.replace(/ · from £\d+(\.\d\d)? ↗$/, " ↗") : text).toBe(`${id === "seatplan" ? "Compare on" : "Buy on"} ${name} ↗`);
   }
   // No "no rush"; the save note names the sellers; PDF first, Excel as a small link.
   const panel = page.locator("#exportPanel");

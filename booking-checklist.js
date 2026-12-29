@@ -40,6 +40,27 @@
   function ltdFor(c){try{if(state.city!=='london')return'';const g=typeof guideFor==='function'?guideFor(c.name):null;const u=g&&!g.closed?String(g.ltd||''):'';return /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(u)?u:''}catch(e){return ''}}
   function ltdTracked(url,name,src){const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
   window.mhLtdFor=ltdFor;window.mhLtdTracked=ltdTracked;
+  // 29 Dec 2026 (Yuval: "check what is the lowest price in each vendor"): in the finished plan London Theatre
+  // Direct's button carries its own lowest price for that very performance ("Buy on London Theatre Direct ·
+  // from £25"), read from its show page through /api/tm-link?ltd= (lib/ltd-prices.js), once per show and
+  // kept 30 minutes. No answer, or no tickets at that time there: the button stays without a price.
+  const ltdPriceMap=new Map(),LTD_PRICE_MS=30*60*1000;
+  function ltdPriceOf(c,d){
+    const page=ltdFor(c);if(!page)return '';
+    const hit=ltdPriceMap.get(page);
+    if(!hit||(hit.prices&&Date.now()-hit.at>LTD_PRICE_MS)){
+      ltdPriceMap.set(page,{at:Date.now(),prices:null}); // null: being asked
+      fetch('/api/tm-link?'+new URLSearchParams({ltd:page})).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
+        const prices=j&&j.ok&&j.prices&&typeof j.prices==='object'?j.prices:{};
+        ltdPriceMap.set(page,{at:Date.now(),prices});
+        if(Object.keys(prices).length)renderBookList();
+      });
+      return '';
+    }
+    const t=/^(\d{1,2}):(\d{2})/.exec(c.time||'');if(!t||!hit.prices)return '';
+    const p=Number(hit.prices[d+' '+t[1].padStart(2,'0')+':'+t[2]]);
+    return p>0?'£'+(Number.isInteger(p)?p:p.toFixed(2)):'';
+  }
   // 2026-12-17 (Yuval): the saved plan (Excel and PDF) gets the London Theatre Direct link too, first, like
   // the planner; before this the files had only SeatPlan and Ticketmaster, so Hamilton (which Ticketmaster
   // doesn't sell) showed SeatPlan alone. Full address with subId1=export-<show>, as the other export links.
@@ -176,7 +197,7 @@
     for(const {d,session,c} of list){
       const booked=isBooked(c);const part=partOf(c,d);
       const sl=booked?[]:sellers(c,d,'book');const price=booked?'':priceOf(c,d,sl);
-      const buy=sl.map(s=>`<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"><span>${sellerVerb(s)}${esc(sellerLabel(s))} ↗</span></button>`).join('');
+      const buy=sl.map(s=>{const own=s.id==='ltd'?ltdPriceOf(c,d):'';return `<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"${own?' title="The lowest price on London Theatre Direct for this performance when we last checked"':''}><span>${sellerVerb(s)}${esc(sellerLabel(s))}${own?` · from <span class="seller-price" translate="no">${esc(own)}</span>`:''} ↗</span></button>`}).join('');
       let status;
       if(c.bookingReference)status=`<span class="book-badge">✓ Booked · ${esc(c.bookingReference)}${c.seat?` · Seat ${esc(c.seat)}`:''}</span><button type="button" class="book-confirm">Edit confirmation</button>`;
       else if(booked)status=`<span class="book-badge">✓ Booked</span><button type="button" class="book-confirm">Add confirmation</button><button type="button" class="book-undo">Undo</button>`;
