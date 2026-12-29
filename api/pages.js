@@ -2,7 +2,7 @@ import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderN
 import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
-import { loadSeatPlanShows } from "../lib/seatplan.js";
+import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 
 // Indexable pages, reached through vercel.json rewrites:
 //   /london/  /new-york/            -> ?type=city&city=…
@@ -242,7 +242,10 @@ export default async function handler(req, res) {
       // Cache pages with live times for 6 hours; retry sooner if Ticketmaster was unavailable,
       // or if the page has no times and the stored schedule could not be read either.
       // ?check=1 shows Ticketmaster diagnostics and is never cached or indexed.
-      cache = check ? "no-store" : meta.tmOk && (meta.hasTimes || schedule) ? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
+      // A page without a SeatPlan button because SeatPlan's list could not be read whole is kept half an
+      // hour, not six: SeatPlan is the only ticket button some shows have.
+      const spOk = meta.seatplan || seatPlanListReady(CITIES[city].data);
+      cache = check ? "no-store" : meta.tmOk && (meta.hasTimes || schedule) ? (spOk ? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600") : "public, max-age=60, s-maxage=600";
       if (check) res.setHeader("X-Robots-Tag", "noindex");
     }
     else if (type === "about") html = renderAbout();
