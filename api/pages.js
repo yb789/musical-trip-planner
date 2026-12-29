@@ -1,5 +1,5 @@
 import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, MLK_SLUG, MLK_CITIES, mlkWeekend, renderMlkWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
-import { cachedSchedule, storedSchedule } from "../lib/schedule-cache.js";
+import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
 import { loadSeatPlanShows } from "../lib/seatplan.js";
@@ -235,10 +235,12 @@ export default async function handler(req, res) {
       const check = q.check === "1";
       // Starting prices come from the planner's stored schedule (London Box Office / Broadway.com).
       const schedule = await storedSchedule(city, new Date());
-      html = await renderShow(city, slug, { meta, check, schedule });
-      // Cache pages with live times for 6 hours; retry sooner if Ticketmaster was unavailable.
+      // The same stored copies give the times of a show Ticketmaster doesn't list (29 Dec 2026).
+      html = await renderShow(city, slug, { meta, check, schedule, laterWeeks: () => storedLaterWeeks(city) });
+      // Cache pages with live times for 6 hours; retry sooner if Ticketmaster was unavailable,
+      // or if the page has no times and the stored schedule could not be read either.
       // ?check=1 shows Ticketmaster diagnostics and is never cached or indexed.
-      cache = check ? "no-store" : meta.tmOk ? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
+      cache = check ? "no-store" : meta.tmOk && (meta.hasTimes || schedule) ? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=600";
       if (check) res.setHeader("X-Robots-Tag", "noindex");
     }
     else if (type === "about") html = renderAbout();
