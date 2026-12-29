@@ -66,7 +66,10 @@ test("planner wording: plain status and filter, Matinee free, seller buttons, sa
     const id = await b.getAttribute("data-seller");
     const name = { ltd: "London Theatre Direct", seatplan: "SeatPlan", ticketmaster: "Ticketmaster" }[id];
     if (!name) continue;
-    expect(await shown(b)).toBe(`${id === "seatplan" ? "Compare on" : "Buy on"} ${name} ↗`);
+    // Since 29 Dec 2026 London Theatre Direct's button can carry its own price (ltd-prices.spec.js); on the
+    // deployed site that price is live, so it may or may not be there. Nothing else may be added.
+    const text = await shown(b);
+    expect(id === "ltd" ? text.replace(/ · from £\d+(\.\d\d)? ↗$/, " ↗") : text).toBe(`${id === "seatplan" ? "Compare on" : "Buy on"} ${name} ↗`);
   }
   // No "no rush"; the save note names the sellers; PDF first, Excel as a small link.
   const panel = page.locator("#exportPanel");
@@ -94,7 +97,10 @@ test("prices are not credited to a seller without a button", () => {
   const src = inSite(`import fs from "node:fs";
     console.log(JSON.stringify({ helper: fs.readFileSync("show-helper.js", "utf8"), prices: fs.readFileSync("patch-ticket-prices.mjs", "utf8") }));`);
   expect(src.helper).not.toContain("lowest price seen on ${PRICE_SRC");
-  expect(src.prices).toContain("the lowest ticket price we saw for that performance");
+  // 29 Dec 2026: we read one site per city, and SeatPlan was often cheaper, so it is never "the lowest".
+  expect(src.prices).toContain("the starting price on one ticket site when we last checked");
+  expect(src.prices).not.toMatch(/lowest ticket price/i);
+  expect(src.helper).not.toContain("<small>lowest price");
   expect(src.prices).not.toContain("lowest ticket price on ${PRICE_SRC");
 });
 
@@ -122,4 +128,37 @@ test("holiday day summary counts performances plainly; unknown finish times say 
   expect(html.replace(/&#39;/g, "'")).toContain("3 West End shows play on New Year's Eve 2026 (Thursday 31 December 2026), with 3 matinee performances and 1 evening performance (one show plays twice that day).");
   expect(html).not.toContain('<span class="muted">–</span>');
   expect(html).toContain('<span class="muted">not published</span>');
+});
+
+// 29 Dec 2026 (Yuval): the finished plan said "from $101.76" for Aladdin next to a SeatPlan button, where
+// the same evening cost $61. The price is Broadway.com's (London: London Box Office's), so the list shows
+// it only when the one button opens that same site.
+async function finishedPlan(page) {
+  await choose(page, "evening");
+  await page.locator("#finishBtn").click();
+  await page.getByRole("button", { name: /Looks good: tickets & PDF/ }).click();
+  await expect(page.locator("#bookList .book-row")).toHaveCount(1);
+}
+test("finished plan: no price next to a seller it doesn't come from", async ({ page }) => {
+  await openTrip(page);
+  if (LOCAL) await expect(page.locator("#priceNote")).toHaveText("“from £/$” is the starting price on one ticket site when we last checked. Other sellers can be lower or higher.");
+  await finishedPlan(page);
+  await expect(page.locator("#exportPanel")).toContainText("Prices differ between ticket sites, so compare before you pay.");
+  const sellers = await page.locator("button.book-seller").evaluateAll(bs => bs.map(b => b.dataset.seller));
+  test.skip(!sellers.some(s => ["ltd", "seatplan", "ticketmaster"].includes(s)), "the show chosen has only its official ticket site");
+  await expect(page.locator(".book-price").filter({ hasText: /^from / })).toHaveCount(0);
+});
+test("finished plan: the price stays when the only button opens the site it comes from", async ({ page }) => {
+  test.skip(!LOCAL, "needs the sample schedule");
+  await page.route("**/api/schedule?**", route => {
+    const q = new URL(route.request().url()).searchParams;
+    const schedule = {};
+    for (let d = new Date(`${q.get("start")}T12:00:00Z`); d <= new Date(`${q.get("end")}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) schedule[d.toISOString().slice(0, 10)] = [["Zebra Crossing Song", "19:30", { from: "£30" }]];
+    const show = { name: "Zebra Crossing Song", venue: "Test Theatre", ticketUrl: "", sourceTicketUrl: "https://www.londonboxoffice.co.uk/search/day/zebra/", infoUrl: "", kind: "musical" };
+    return route.fulfill({ json: { city: q.get("city"), start: q.get("start"), end: q.get("end"), refreshedAt: new Date().toISOString(), shows: [show], schedule, sources: ["Sample"], concerts: { shows: [], schedule: {} } } });
+  });
+  await openTrip(page);
+  await finishedPlan(page);
+  await expect(page.locator("button.book-seller")).toHaveAttribute("data-seller", "official");
+  await expect(page.locator(".book-price")).toHaveText("from £30");
 });
