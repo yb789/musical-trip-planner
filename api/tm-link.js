@@ -9,8 +9,8 @@
 // date before `last` that is not listed. It lives here because the site has no room for another function.
 //
 // GET /api/tm-link?ltd=<London Theatre Direct show page>  (29 Dec 2026)
-// Returns { ok, prices: { "YYYY-MM-DD HH:MM": 25 } } — that seller's own lowest price in pounds for each
-// performance with tickets (lib/ltd-prices.js), for its button in the finished plan. Only pages that
+// Returns { ok, prices: { "YYYY-MM-DD HH:MM": 25 }, ids: { "YYYY-MM-DD HH:MM": 789741 } } — that seller's own
+// lowest price in pounds and its number for each performance with tickets (lib/ltd-prices.js), for its button. Only pages that
 // are in the London guide are read.
 import { entryForName, showPerformances, goPath, guide, ltdPage } from "../lib/site-pages.js";
 import { seatPlanAvailability, seatPlanShowPageOf } from "../lib/seatplan-availability.js";
