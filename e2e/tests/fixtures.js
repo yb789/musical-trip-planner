@@ -97,9 +97,6 @@ export const test = base.extend({
       // read for real in a test. "Couldn't read it" by default, so every button stays normal;
       // seatplan-soldout.spec.js answers with its own list.
       await context.route(url => url.pathname === "/api/tm-link" && url.searchParams.has("seatplan"), route => route.fulfill({ json: { ok: false, listed: [], last: "" } }));
-      // London Theatre Direct's own prices (29 Dec 2026): never read for real in a test either. "Couldn't
-      // read them" by default, so its button has no price; ltd-prices.spec.js answers with its own.
-      await context.route(url => url.pathname === "/api/tm-link" && url.searchParams.has("ltd"), route => route.fulfill({ json: { ok: false, prices: {} } }));
     }
     if (BYPASS) await context.request.get(baseURL + "/robots.txt", { headers: { ...bypassHeaders, "x-vercel-set-bypass-cookie": "true" } });
     await use(context);

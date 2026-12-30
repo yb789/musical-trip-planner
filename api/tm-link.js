@@ -7,14 +7,8 @@
 // Returns { ok, listed: [YYYY-MM-DD…], last } — the dates SeatPlan's show page still lists tickets for
 // (lib/seatplan-availability.js). The planner greys a SeatPlan button "Sold out on SeatPlan" only for a
 // date before `last` that is not listed. It lives here because the site has no room for another function.
-//
-// GET /api/tm-link?ltd=<London Theatre Direct show page>  (29 Dec 2026)
-// Returns { ok, prices: { "YYYY-MM-DD HH:MM": 25 } } — that seller's own lowest price in pounds for each
-// performance with tickets (lib/ltd-prices.js), for its button in the finished plan. Only pages that
-// are in the London guide are read.
-import { entryForName, showPerformances, goPath, guide, ltdPage } from "../lib/site-pages.js";
+import { entryForName, showPerformances, goPath } from "../lib/site-pages.js";
 import { seatPlanAvailability, seatPlanShowPageOf } from "../lib/seatplan-availability.js";
-import { ltdPrices, ltdShowPageOf } from "../lib/ltd-prices.js";
 
 const CITY = { london: "london", broadway: "new-york" };
 const mins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
@@ -44,12 +38,6 @@ export default async function handler(req, res) {
     if (!seatPlanShowPageOf(String(q.seatplan))) return send(400, { error: "not a SeatPlan show link" });
     const a = await seatPlanAvailability(String(q.seatplan), req.spOptions || {}); // spOptions: tests only
     return send(200, a, a.ok ? "public, s-maxage=10800, stale-while-revalidate=3600" : "public, s-maxage=600");
-  }
-  if (q.ltd !== undefined) {
-    const page = ltdShowPageOf(q.ltd);
-    if (!page || !guide("london").some(g => ltdPage("london", g) === page)) return send(400, { error: "not a London Theatre Direct page in the guide" });
-    const p = await ltdPrices(page, req.ltdOptions || {}); // ltdOptions: tests only
-    return send(200, p, p.ok ? "public, s-maxage=3600, stale-while-revalidate=3600" : "public, s-maxage=600");
   }
   const citySlug = CITY[String(q.city || "")];
   const name = String(q.name || "").slice(0, 120);

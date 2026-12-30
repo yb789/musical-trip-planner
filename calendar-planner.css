@@ -49,7 +49,7 @@
 body.pc-mode .next-day{display:none}
 /* Pop-up */
 .pc-modal{width:min(760px,100%);padding:18px 20px}
-.pc-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:-18px;background:var(--paper);padding:4px 0 8px;z-index:2}
+.pc-modal-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:-18px;background:var(--paper);padding:4px 0 8px;z-index:2}
 .pc-modal-head h2{margin:2px 0 0}
 #pcClose{min-width:44px;min-height:44px;font-size:18px}
 #pcList{margin-top:8px}
@@ -115,9 +115,31 @@ body.pc-mode .next-day{display:none}
 .dbd .pc-slot.pc-minor[data-slot="early"],.dbd .pc-slot.pc-minor[data-slot="late"]{order:1}
 .dbd .pc-empty-day{grid-column:1/-1;font-size:14px;padding:12px 4px}
 .dbd .pc-holiday{margin-top:10px;font-size:13px;padding:8px 10px}
-.dbd-list-head{display:flex;gap:12px;align-items:center;margin-bottom:10px;padding:8px 0;position:sticky;top:0;z-index:3;background:var(--paper)}
+.dbd-list-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;position:sticky;top:0;z-index:3;background:var(--paper)}
 .dbd-list-head h3{margin:0}
 .dbd-back{min-height:44px;font-weight:800;white-space:nowrap;flex:0 0 auto}
 #dbdList{border:1px solid var(--line);border-radius:15px;padding:2px 13px;background:#fff}
 #scheduleView.dbd-mode #clearDayBtn[style*="hidden"]{display:none}
 #scheduleView.dbd-mode .day-head{margin-bottom:4px}
+
+/* Search inside a slot's list (30 Dec 2026, Yuval). The box is in the part that stays on screen while
+   the list scrolls. The pop-up hangs from the top, so the box does not move as the list gets shorter. */
+#pcOverlay .pc-modal{margin:0 auto}
+#pcOverlay{padding-bottom:calc(20px + env(safe-area-inset-bottom) + var(--kb,0px))}
+#pcSearchBox,.dbd-list-head .sl-field{flex:1 1 100%;min-width:0}
+.sl-field{position:relative;display:flex;gap:8px}
+.sl-field svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.sl-input{flex:1 1 0;width:0;min-width:0;min-height:46px;padding:9px 14px 9px 42px;border-radius:12px;border:1px solid #cfc7ba;background:#fff;color:var(--ink);font-size:16px;-webkit-appearance:none;appearance:none}
+.sl-input:focus-visible{outline:3px solid #d6a860;outline-offset:1px;border-color:var(--green)}
+.sl-input::-webkit-search-cancel-button{display:none}
+.sl-clear{min-height:46px;padding:0 14px;border-radius:12px;font-weight:700}
+.sl-input:placeholder-shown+.sl-clear{display:none}
+.sl-msg{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.sl-msg[hidden],.show-card[hidden],#pcList.sl-none>.empty,#dbdList.sl-none>.empty{display:none}
+#dbdList.sl-none:not(:has(.pc-hidden-choice)){display:none}
+.sl-msg a{color:var(--accent);font-weight:600}
+.sl-slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sl-slots button{min-height:44px;font-weight:700}
+.dbd-hint{margin-bottom:10px}
+/* Keeps the page long enough for the box to stay at the top of the screen, above the keyboard. */
+.dbd.sl-searching{min-height:100vh}
