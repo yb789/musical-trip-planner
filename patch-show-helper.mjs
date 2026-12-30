@@ -26,9 +26,22 @@ s = s.replace(/\s*<script id=["']show-helper-script["'][\s\S]*?<\/script>\s*/gi,
 s = s.replace(/\s*<p id="mh-browse"[\s\S]*?<\/p>/, '');
 // 10 Dec 2026 (Yuval's choice): while New Year's Eve / New Year's Day are listed (on the build day),
 // the line also links those day pages, so the site's strongest page points Google at them.
-const newYear = holidayDayUrls(new Date()).filter(d => d.slug === 'new-years-eve' || d.slug === 'new-years-day');
-const nyLinks = newYear.length ? ' · New Year: ' + newYear.map(d => `<a href="${d.url}">${d.slug === 'new-years-eve' ? "New Year's Eve" : "New Year's Day"} ${d.citySlug === 'london' ? 'in London' : 'on Broadway'}</a>`).join(' · ') : '';
-s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, (m, a, b) => `${a}<p id="mh-browse" class="small">Browse: <a href="/london/">West End musicals</a> · <a href="/new-york/">Broadway musicals</a> · <a href="/guides/">Theatre trip guides</a>${nyLinks}</p>${b}`);
+// 30 Dec 2026 (Yuval's yes): when they are over, "ending soon" and "coming soon" take their place. The page
+// is only built when something is merged, so both sets are written here and show-helper.js (soonLinks) shows
+// the right one by the date in each city. A page built after the holidays has only the second set.
+const SOON_CITIES = [
+  { key: 'london', slug: 'london', tz: 'Europe/London', eve: "New Year's Eve in London", day: "New Year's Day in London", ending: 'West End shows ending soon', coming: 'West End shows coming soon' },
+  { key: 'broadway', slug: 'new-york', tz: 'America/New_York', eve: "New Year's Eve on Broadway", day: "New Year's Day on Broadway", ending: 'Broadway shows ending soon', coming: 'Broadway shows coming soon' }
+];
+const cityLinks = SOON_CITIES.map(c => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: c.tz }).format(new Date());
+  const days = holidayDayUrls(new Date(today + 'T12:00:00Z')).filter(d => d.citySlug === c.slug && (d.slug === 'new-years-eve' || d.slug === 'new-years-day'));
+  const link = (attrs, url, text) => `<span data-city="${c.key}" ${attrs}> · <a href="${url}">${text}</a></span>`;
+  return days.map(d => link(`data-until="${d.date}"`, d.url, d.slug === 'new-years-eve' ? c.eve : c.day)).join('')
+    + link(`data-soon${days.length ? ' hidden' : ''}`, `/${c.slug}/closing-soon/`, c.ending)
+    + link(`data-soon${days.length ? ' hidden' : ''}`, `/${c.slug}/coming-soon/`, c.coming);
+}).join('');
+s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, (m, a, b) => `${a}<p id="mh-browse" class="small">Browse: <a href="/london/">West End musicals</a> · <a href="/new-york/">Broadway musicals</a>${cityLinks} · <a href="/guides/">Theatre trip guides</a></p>${b}`);
 // The "Find a show by name" box on the opening screen (static/show-search.js, shared with the site pages).
 s = s.replace(/\s*<script id=["']show-search-script["'][^>]*><\/script>/gi, '');
 s = s.replace(/\s*<link id=["']mh-font["'][^>]*>/gi, '');
