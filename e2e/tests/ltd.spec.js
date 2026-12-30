@@ -144,3 +144,50 @@ test("the Excel file and the PDF have a London Theatre Direct column, first, onl
   expect(defs.indexOf("key: 'ltd'")).toBeGreaterThan(-1);
   expect(defs.indexOf("key: 'ltd'")).toBeLessThan(defs.indexOf("key: 'ticket'"));
 });
+
+// 30 Dec 2026: Yuval pressed the button for 13 Jan and landed on that evening's performance. The show page
+// there starts on today, so the "Buy tickets" box says which date and time to choose. Only for that seller.
+for (const city of ["london", "broadway"]) {
+  test(`the Buy tickets box ${city === "london" ? "says which date to choose on London Theatre Direct" : "has no London Theatre Direct line in New York"}`, async ({ page }) => {
+    test.skip(!LOCAL, "uses the sample schedule, which has Hamilton every evening");
+    const { planFromStart } = await import("./fixtures.js");
+    await page.goto("/");
+    await planFromStart(page, { city });
+    await page.locator('button.pc-slot.empty[data-slot="evening"]').first().click();
+    await page.locator('#pcList button.pick[data-name="Hamilton"]').filter({ visible: true }).first().click();
+    await expect(page.locator("#pcModalTitle")).toBeHidden();
+    const iso = await page.evaluate(() => Object.keys(choices()).find(d => choices()[d].evening));
+    const open = seller => page.evaluate(([d, s]) => window.mhOpenLeave(d, "evening", s), [iso, seller]);
+    const line = page.locator("#leavePick");
+    await open(null);
+    await expect(page.locator("#leaveTitle")).toBeVisible();
+    if (city === "london") {
+      const day = await page.evaluate(d => fmt(d, { weekday: "short", day: "numeric", month: "short" }), iso);
+      await expect(line).toHaveText(`London Theatre Direct opens on today's date. Choose ${day}, 19:30 in its calendar.`);
+      await open("seatplan");
+    }
+    await expect(line).toBeHidden();
+  });
+}
+
+// London Theatre Direct's partner terms forbid reading its pages by program (30 Dec 2026): the live price on
+// its button (29 Dec) was removed for good. The planner asks for nothing from it and shows no price of it.
+test("no price is read from London Theatre Direct, and its button shows none", async ({ page }) => {
+  test.skip(!LOCAL, "uses the sample schedule, which has Hamilton every evening");
+  const { planFromStart } = await import("./fixtures.js");
+  const asked = [];
+  page.on("request", r => { if (/[?&]ltd=/.test(r.url())) asked.push(r.url()); });
+  await page.goto("/");
+  await planFromStart(page, { city: "london" });
+  await page.locator('button.pc-slot.empty[data-slot="evening"]').first().click();
+  await page.locator('#pcList button.pick[data-name="Hamilton"]').filter({ visible: true }).first().click();
+  await expect(page.locator("#pcModalTitle")).toBeHidden();
+  await page.locator("#finishBtn").click();
+  await page.locator("#finishYes").click();
+  await expect(page.locator("button.book-seller[data-seller=ltd]")).toHaveText("Buy on London Theatre Direct ↗");
+  expect(asked).toEqual([]);
+  let status = 0;
+  const { default: handler } = await import("../../api/tm-link.js");
+  await handler({ method: "GET", query: { ltd: "https://www.londontheatredirect.com/musical/hamilton-west-end-tickets" } }, { status(s) { status = s; return this; }, setHeader() {}, end() {} });
+  expect(status, "the site's own price address is gone").toBe(400);
+});
