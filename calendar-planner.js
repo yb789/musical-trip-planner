@@ -206,14 +206,126 @@
       extra=`<div class="pc-hidden-choice">Your choice <b>${esc(cleanShowTitle(ch[slot].name))}</b> · ${esc(ch[slot].time)} is hidden by the show filter. <button type="button" class="danger" id="${removeId}">Remove it</button></div>`;
     return extra+(list.length?cards(list):`<div class="empty">No ${i.label.toLowerCase()} performances on this day for the shows you kept.</div>`);
   }
+  // ---- Search inside a slot's list (30 Dec 2026, Yuval) ----
+  // The list of one slot (the pop-up, p = 'pc', and the day-by-day list, p = 'dbd') has its own box:
+  // typing keeps only the shows whose name matches. A show that isn't in this slot is never a dead end:
+  // the answer names the slots of the trip where it plays (a tap opens that slot with the show in it),
+  // brings it back when the filter hides it, or says that it isn't on these dates. The matching and the
+  // last answers are those of "Find a show on your dates" (planner-find.js, window.mhPlannerFind).
+  let query='',askNo=0;
+  const finder=()=>window.mhPlannerFind;
+  const finePointer=()=>{try{return matchMedia('(hover:hover) and (pointer:fine)').matches}catch(e){return false}};
+  const searchHtml=p=>`<div class="sl-field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><input id="${p}Search" class="sl-input" type="search" aria-label="Find a show in this list" placeholder="Find a show in this list…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60"><button type="button" id="${p}SearchClear" class="sl-clear" aria-label="Clear the search">Clear</button></div>`;
+  // Every performance of the trip, whatever its type or the filter: name -> [{d,t,k}]
+  function tripPerfs(){
+    const m=new Map(),sch=(current()&&current().schedule)||{};
+    for(const d of days())for(const [n,t] of (sch[d]||[])){if(!m.has(n))m.set(n,[]);m.get(n).push({d,t,k:sessionOf(t)})}
+    return m;
+  }
+  function namesLike(text,names){
+    const one=text.trim().toLowerCase();
+    // One letter: the shows with a word that starts with it (the shared matching needs two).
+    if(/^[a-z0-9]$/.test(one))return [...names].filter(n=>cleanShowTitle(n).toLowerCase().normalize('NFKD').split(/[^a-z0-9]+/).some(w=>w.startsWith(one)));
+    return finder().match(text,names).map(h=>h.name);
+  }
+  // Where else a show plays: this day first, then the rest of the trip.
+  function elsewhereHtml(name,perfs,date,slot){
+    const seen=new Map();
+    for(const x of perfs){const key=x.d+'|'+x.k;if(!seen.has(key))seen.set(key,{...x,ts:[]});seen.get(key).ts.push(x.t)}
+    const all=[...seen.values()].sort((a,b)=>(b.d===date)-(a.d===date)||a.d.localeCompare(b.d)||mins(a.t)-mins(b.t)),MAX=6;
+    return `<div class="pf-msg"><b translate="no">${esc(cleanShowTitle(name))}</b> isn't in this list, but it plays on your trip. Tap a time to go there:<div class="sl-slots">${all.slice(0,MAX).map(x=>`<button type="button" class="sl-go" data-date="${x.d}" data-slot="${x.k}">${SLOT_INFO[x.k].icon} ${x.d===date?'Same day':esc(shortDay(x.d))} · ${SLOT_INFO[x.k].label} ${esc(x.ts.sort((a,b)=>mins(a)-mins(b)).join(', '))}</button>`).join('')}</div>${all.length>MAX?`<div class="small">and ${all.length-MAX} more on your trip</div>`:''}</div>`;
+  }
+  // In this slot, but the planner's filter hides it: one button brings it back.
+  function hiddenHtml(name){
+    const t=`<b translate="no">${esc(cleanShowTitle(name))}</b>`;
+    if(!kindAllowed(name)){
+      const b=typeof window.mhKindBoxFor==='function'?window.mhKindBoxFor(name):null;
+      return `<div class="pf-msg">${t} plays then, but ${b?`“${esc(b.label)}” is`:'this type of show is'} switched off in your planner.${b?`<div class="sl-slots"><button type="button" class="sl-kind" data-kind="${esc(b.id)}">Show ${esc(b.label)}</button></div>`:''}</div>`;
+    }
+    return `<div class="pf-msg">${t} plays then, but you unticked it in the filter.<div class="sl-slots"><button type="button" class="sl-tick" data-name="${esc(name)}">Tick it back</button></div></div>`;
+  }
+  function applySearch(p,date,slot){
+    const list=$(p+'List'),input=$(p+'Search'),msg=$(p+'Msg'),status=$(p+'SearchStatus');
+    if(!list||!input||!msg)return;
+    // While searching, the line that explains the slot makes room for the results (small phones).
+    const hint=p==='pc'?$('pcModalHint'):$('dbd').querySelector('.dbd-hint');
+    if(hint)hint.hidden=!!query.trim();
+    const mine=++askNo,cards=[...list.querySelectorAll('.show-card')],text=finder()?query:'';
+    const say=(html,said)=>{msg.innerHTML=html;msg.hidden=!html;status.textContent=said};
+    if(finder())finder().stopCount();
+    if(!text.trim()){cards.forEach(c=>{c.hidden=false});list.classList.remove('sl-none');say('','');return}
+    const trip=tripPerfs(),hits=namesLike(text,trip.keys()),keep=new Set(hits);
+    let n=0;
+    cards.forEach(c=>{const t=c.querySelector('.show-title[data-show]'),on=!!t&&keep.has(t.dataset.show);c.hidden=!on;if(on)n++});
+    list.classList.toggle('sl-none',!n);
+    if(n){say('',`${n} show${n===1?'':'s'} in this list`);return}
+    if(hits.length){
+      say(hits.slice(0,3).map(name=>{const perfs=trip.get(name);return perfs.some(x=>x.d===date&&x.k===slot)?hiddenHtml(name):elsewhereHtml(name,perfs,date,slot)}).join(''),'Not in this list');
+      return;
+    }
+    finder().outside(text,p+'Dates').then(o=>{
+      if(mine!==askNo)return;
+      say(o.html||`<div class="pf-msg">No show called “${esc(text.trim())}” on your dates or in our guide. Check the spelling, or clear the search to see the whole list.</div>`,o.status);
+      if(o.unknown)finder().countNone(text);
+      const b=$(p+'Dates');if(b)b.onclick=()=>{closeSlot();const c=$('changeDatesBtn');if(c)c.click()};
+    },()=>{});
+  }
+  function bindSearch(p,where){
+    const input=$(p+'Search'),msg=$(p+'Msg'),list=$(p+'List');
+    const run=()=>{const w=where();if(w)applySearch(p,w.date,w.slot)};
+    // The box and its first results stay at the top of the screen, above a phone's keyboard.
+    const toTop=()=>{
+      if(p==='pc'){$('pcOverlay').scrollTop=0;return}
+      const box=$('dbd');if(box&&(box.getBoundingClientRect().top<0||!finePointer()))box.scrollIntoView({block:'start'});
+    };
+    const room=()=>{if(p==='dbd')$('dbd').classList.toggle('sl-searching',!!query||document.activeElement===input)};
+    input.value=query;
+    input.addEventListener('input',()=>{query=input.value;room();run();toTop()});
+    input.addEventListener('focus',()=>{room();if(p==='dbd'&&!finePointer())toTop()});
+    input.addEventListener('blur',room);
+    input.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault();
+        const b=[...list.querySelectorAll('.show-card:not([hidden]) .pick')][0]||msg.querySelector('button');
+        if(finePointer()&&query.trim()&&b)b.focus();else input.blur(); // on a phone: put the keyboard away
+      }else if(e.key==='Escape'&&input.value){e.preventDefault();e.stopPropagation();$(p+'SearchClear').click()}
+    });
+    $(p+'SearchClear').onclick=()=>{input.value='';query='';run();input.focus({preventScroll:true});toTop()};
+    msg.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      if(b.classList.contains('sl-go')){
+        if(p==='pc')openSlot(b.dataset.date,b.dataset.slot,query);
+        else{const q=query;state.active=b.dataset.date;try{renderDays()}catch(x){}openDbdSlot(b.dataset.slot,q)}
+      }else if(b.classList.contains('sl-kind')){
+        if(typeof window.mhSetKind==='function')window.mhSetKind(b.dataset.kind,true);
+        renderDay();
+      }else if(b.classList.contains('sl-tick')){
+        state.excluded[state.city].delete(b.dataset.name);
+        save();renderSidebar();renderDay();
+      }
+    });
+    // A show chosen after a search is counted like one found with the box above the calendar.
+    list.addEventListener('click',e=>{
+      const b=e.target.closest('.pick:not(.selected)');
+      if(b&&query.trim())try{if(window.mtpTrack)window.mtpTrack('show_search',{show:cleanShowTitle(b.dataset.name)})}catch(x){}
+    },true);
+  }
+  // Room under the pop-up's list for a phone's keyboard, so its last show can be scrolled above it.
+  if(window.visualViewport){
+    const vv=window.visualViewport,fit=()=>{const h=Math.round(window.innerHeight-vv.height*vv.scale);$('pcOverlay').style.setProperty('--kb',(h>80?h:0)+'px')};
+    vv.addEventListener('resize',fit);
+  }
+
   function renderPopupList(){
     if(!open)return;
     const {date,slot}=open,i=SLOT_INFO[slot];
     $('pcModalDate').textContent=fmt(date);
     $('pcModalTitle').textContent=`${i.icon} ${i.label}`;
     $('pcModalHint').textContent=i.hint+'. Choose one show for this slot; a show already in your plan is marked ★.';
+    if($('pcSearch').value!==query)$('pcSearch').value=query;
     $('pcList').innerHTML=slotListHtml(date,slot,'pcRemoveHidden');
     const rm=$('pcRemoveHidden');if(rm)rm.onclick=()=>{deselectChoice(slot)};
+    applySearch('pc',date,slot);
   }
 
   // ---- Day by day = one day of the calendar (10 Dec 2026, Yuval) ----
@@ -237,6 +349,7 @@
     // Drawn only while the tab is open, so the calendar's slot buttons are the only ones in the page.
     if(!date||!state.start||!current()||!$('scheduleView').classList.contains('active')){box.innerHTML='';return}
     if(!dbd){
+      delete box.dataset.open;box.classList.remove('sl-searching');
       if(sub)sub.textContent='Press a slot to see the shows playing then';
       const loaded=!!(current().schedule&&Object.keys(current().schedule).length),any=(current().schedule[date]||[]).length;
       let body;
@@ -247,43 +360,53 @@
       box.querySelectorAll('button.pc-slot').forEach(b=>b.onclick=()=>{if(!searchTap(date,b.dataset.slot))openDbdSlot(b.dataset.slot)});
       return;
     }
-    const {slot}=dbd,i=SLOT_INFO[slot];
+    const {slot}=dbd,i=SLOT_INFO[slot],key=date+'|'+slot;
     if(sub)sub.textContent='Choose one show for this slot';
-    box.innerHTML=`<div class="dbd-list-head"><button type="button" id="dbdBack" class="dbd-back" aria-label="Back to all slots of this day">← All slots</button><div><h3 id="dbdTitle">${i.icon} ${i.label}</h3><div class="small">${esc(i.hint)}. A show already in your plan is marked ★.</div></div></div><div id="dbdList">${slotListHtml(date,slot,'dbdRemoveHidden')}</div>`;
-    $('dbdBack').onclick=closeDbdSlot;
+    // The head is drawn once per slot, so a redraw while someone types keeps the box and its keyboard.
+    if(box.dataset.open!==key||!$('dbdList')){
+      box.innerHTML=`<div class="dbd-list-head"><button type="button" id="dbdBack" class="dbd-back" aria-label="Back to all slots of this day">← All slots</button><h3 id="dbdTitle">${i.icon} ${i.label}</h3>${searchHtml('dbd')}</div><div class="small dbd-hint">${esc(i.hint)}. A show already in your plan is marked ★.</div><div id="dbdMsg" class="sl-msg" hidden></div><div id="dbdSearchStatus" class="pf-sr" role="status" aria-live="polite"></div><div id="dbdList"></div>`;
+      box.dataset.open=key;
+      $('dbdBack').onclick=closeDbdSlot;
+      bindSearch('dbd',()=>dbd);
+    }
+    $('dbdList').innerHTML=slotListHtml(date,slot,'dbdRemoveHidden');
     const rm=$('dbdRemoveHidden');if(rm)rm.onclick=()=>{deselectChoice(slot)};
+    applySearch('dbd',date,slot);
   }
   function dbdScroll(){
     const v=$('scheduleView'),h=v&&v.querySelector('.day-head');
     if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:'start'});
   }
-  function openDbdSlot(slot){
-    dbd={date:state.active,slot};
+  function openDbdSlot(slot,q){
+    dbd={date:state.active,slot};query=q||'';
+    const old=$('dbd');if(old)delete old.dataset.open;
     renderDay();
     dbdScroll();
-    const b=$('dbdBack');if(b)b.focus({preventScroll:true});
+    // With a mouse the box is ready to type in; on a phone it would open the keyboard over the list.
+    const b=$(finePointer()?'dbdSearch':'dbdBack');if(b)b.focus({preventScroll:true});
   }
   function closeDbdSlot(){
     if(!dbd)return;
-    const was=dbd;dbd=null;
+    const was=dbd;dbd=null;query='';
     renderDay();
     dbdScroll();
     const b=document.querySelector(`#dbd .pc-slot[data-slot="${was.slot}"]`);
     if(b){b.focus({preventScroll:true});b.classList.add('pc-flash');setTimeout(()=>b.classList.remove('pc-flash'),1200)}
   }
-  function openSlot(date,slot){
-    open={date,slot};
+  function openSlot(date,slot,q){
+    open={date,slot};query=q||'';
     state.active=date;
     $('pcOverlay').classList.remove('hidden');
     document.body.classList.add('pc-modal-open');
     try{renderDays()}catch(e){}
     renderDay(); // renders the pop-up list first, then binds Choose buttons and decorations
-    const m=$('pcOverlay').querySelector('.modal');if(m)m.scrollTop=0;
-    $('pcClose').focus({preventScroll:true});
+    $('pcOverlay').scrollTop=0;
+    // With a mouse the box is ready to type in; on a phone it would open the keyboard over the list.
+    $(finePointer()?'pcSearch':'pcClose').focus({preventScroll:true});
   }
   function closeSlot(){
     if(!open)return;
-    const was=open;open=null;
+    const was=open;open=null;query='';$('pcSearch').blur();
     $('pcOverlay').classList.add('hidden');
     document.body.classList.remove('pc-modal-open');
     $('pcList').innerHTML='';
@@ -359,6 +482,8 @@
   $('scheduleTab').onclick=()=>showTab('schedule');
   $('pcDatesBtn').onclick=()=>{const b=$('changeDatesBtn');if(b)b.click()};
   $('pcClose').onclick=closeSlot;
+  $('pcSearchBox').innerHTML=searchHtml('pc');
+  bindSearch('pc',()=>open);
   $('pcOverlay').addEventListener('click',e=>{if(e.target===$('pcOverlay'))closeSlot()});
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||(!open&&!dbd))return;
