@@ -40,34 +40,6 @@
   function ltdFor(c){try{if(state.city!=='london')return'';const g=typeof guideFor==='function'?guideFor(c.name):null;const u=g&&!g.closed?String(g.ltd||''):'';return /^https:\/\/www\.londontheatredirect\.com\/[a-z]+\/[a-z0-9-]+$/.test(u)?u:''}catch(e){return ''}}
   function ltdTracked(url,name,src){const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
   window.mhLtdFor=ltdFor;window.mhLtdTracked=ltdTracked;
-  // 29 Dec 2026 (Yuval: "check what is the lowest price in each vendor"): in the finished plan London Theatre
-  // Direct's button carries its own lowest price for that very performance ("Buy on London Theatre Direct ·
-  // from £25"), read from its show page through /api/tm-link?ltd= (lib/ltd-prices.js), once per show and
-  // asked again after 30 minutes. No answer, or no tickets at that time there: no price.
-  // 30 Dec 2026 (Yuval pressed "from £52" for 13 Jan and landed on that evening, from £122): the same answer
-  // has the seller's number for each performance, so the link opens the seats of the chosen date and time
-  // (…/booking/hamilton-west-end-tickets/01-2027/772760) instead of the show page, which starts on today.
-  // Without a number it stays the show page. Not /booking/performance/…: that address drops the affiliate tag.
-  const ltdPerfMap=new Map(),LTD_FRESH_MS=30*60*1000;
-  function ltdPerformance(c,d){
-    const page=ltdFor(c),none={price:'',url:page};if(!page)return none;
-    const hit=ltdPerfMap.get(page)||{at:0,prices:{},ids:{}};
-    if(!hit.asking&&Date.now()-hit.at>LTD_FRESH_MS){
-      ltdPerfMap.set(page,{...hit,asking:true});
-      const obj=v=>v&&typeof v==='object'?v:{};
-      fetch('/api/tm-link?'+new URLSearchParams({ltd:page})).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
-        const ok=!!(j&&j.ok);
-        ltdPerfMap.set(page,{at:Date.now(),prices:ok?obj(j.prices):{},ids:ok?obj(j.ids):{}});
-        if(ok){renderBookList();refreshLeaveLtd()}
-      });
-    }
-    const t=/^(\d{1,2}):(\d{2})/.exec(c.time||''),day=/^(\d{4})-(\d{2})-\d{2}$/.exec(d||'');if(!t||!day)return none;
-    const at=d+' '+t[1].padStart(2,'0')+':'+t[2],p=Number(hit.prices[at]),id=String(hit.ids[at]||'');
-    return {
-      price:p>0?'£'+(Number.isInteger(p)?p:p.toFixed(2)):'',
-      url:/^\d+$/.test(id)?'https://www.londontheatredirect.com/booking/'+page.split('/').pop()+'/'+day[2]+'-'+day[1]+'/'+id:page
-    };
-  }
   // 2026-12-17 (Yuval): the saved plan (Excel and PDF) gets the London Theatre Direct link too, first, like
   // the planner; before this the files had only SeatPlan and Ticketmaster, so Hamilton (which Ticketmaster
   // doesn't sell) showed SeatPlan alone. Full address with subId1=export-<show>, as the other export links.
@@ -76,7 +48,7 @@
     selectedRows=function(){
       return rowsBeforeLtd().map(row=>{
         const name=String(row.musical||'').split(' — ')[0];
-        const u=ltdPerformance({name,time:row.time},typeof spIsoForLabel==='function'?spIsoForLabel(row.date):'').url;
+        const u=ltdFor({name});
         const abs=v=>/^\/go\?/.test(v)?'https://musicaltripplanner.com'+v:v;
         return u?{...row,ltd:abs(ltdTracked(u,name,'export'))}:row;
       });
@@ -84,7 +56,7 @@
   }
   function sellers(c,d,src){
     const out=[];if(!c)return out;
-    const ltd=ltdPerformance(c,d).url;
+    const ltd=ltdFor(c);
     if(ltd)out.push({id:'ltd',name:'London Theatre Direct',cls:'ltd-link',url:ltdTracked(ltd,c.name,src),sponsored:true});
     const sp=typeof ticketLinkFor==='function'?ticketLinkFor(c):'';
     // 20 Dec 2026: a date SeatPlan has no tickets for (window.mhSpSoldOut, patch-affiliate-links.mjs) gets a grey
@@ -124,22 +96,16 @@
   function ensureLeaveOverlay(){
     let o=document.getElementById('leaveOverlay');if(o)return o;
     o=document.createElement('div');o.id='leaveOverlay';o.className='overlay hidden';
-    o.innerHTML='<div class="modal leave-modal" role="dialog" aria-modal="true" aria-labelledby="leaveTitle"><h2 id="leaveTitle">Buy tickets</h2><div id="leaveShow" class="leave-show"></div><p id="leaveCheck" class="leave-check"><b>Before you pay</b>, check that the ticket site shows this show, date and time.</p><div id="leaveSellers" class="leave-sellers"></div><p class="small leave-note">The ticket site opens in a <b>new tab</b>; this tab with your plan stays open behind it. When you have booked, switch back to this tab and press <b>Mark as booked</b>. If you lose it, just open <b>musicaltripplanner.com</b> again: your plan reopens where you left it.</p><div class="actions"><button type="button" id="leaveStay">Stay and keep planning</button></div></div>';
+    o.innerHTML='<div class="modal leave-modal" role="dialog" aria-modal="true" aria-labelledby="leaveTitle"><h2 id="leaveTitle">Buy tickets</h2><div id="leaveShow" class="leave-show"></div><p id="leaveCheck" class="leave-check"><b>Before you pay</b>, check that the ticket site shows this show, date and time.</p><p id="leavePick" class="leave-check" hidden></p><div id="leaveSellers" class="leave-sellers"></div><p class="small leave-note">The ticket site opens in a <b>new tab</b>; this tab with your plan stays open behind it. When you have booked, switch back to this tab and press <b>Mark as booked</b>. If you lose it, just open <b>musicaltripplanner.com</b> again: your plan reopens where you left it.</p><div class="actions"><button type="button" id="leaveStay">Stay and keep planning</button></div></div>';
     document.body.appendChild(o);
     o.addEventListener('click',e=>{if(e.target===o)closeLeave()});
     o.querySelector('#leaveStay').onclick=closeLeave;
     return o;
   }
   function closeLeave(){const o=document.getElementById('leaveOverlay');if(o)o.classList.add('hidden')}
-  let leaveAt=null; // what the dialog shows, for a London Theatre Direct answer that arrives while it is open
-  function refreshLeaveLtd(){
-    const a=document.querySelector('#leaveOverlay:not(.hidden) #leaveSellers a[data-seller=ltd]');if(!a||!leaveAt)return;
-    const c=choiceAt(leaveAt.date,leaveAt.session),s=c&&sellers(c,leaveAt.date,leaveAt.src).find(x=>x.id==='ltd');
-    if(s)a.href=s.url;
-  }
   function openLeave(date,session,onlySeller){
     const c=choiceAt(date,session);if(!c)return;
-    const src=onlySeller?'book':'planner';leaveAt={date,session,src};
+    const src=onlySeller?'book':'planner';
     let list=sellers(c,date,src);
     if(onlySeller)list=list.filter(s=>s.id===onlySeller);
     if(!list.length)return;
@@ -147,6 +113,10 @@
     const part=partOf(c,date);
     o.querySelector('.leave-modal').dataset.show=c.name;
     o.querySelector('#leaveShow').innerHTML=`<b data-show="${esc(c.name)}">${esc(title(c))}</b>${part?` · ${esc(part)}`:''}<br>${esc(fmt(date))} · ${esc(SESSION_LABEL[session]||'')} ${esc(c.time||'')}${venueOf(c)?`<br>${esc(venueOf(c))}`:''}`;
+    // 30 Dec 2026: London Theatre Direct's button opens the show's page, whose calendar starts on today (Yuval
+    // landed on that evening instead of 13 Jan), so the box says which date and time to choose there.
+    const pick=o.querySelector('#leavePick');pick.hidden=!list.some(s=>s.id==='ltd');
+    pick.innerHTML=pick.hidden?'':`London Theatre Direct opens on today's date. Choose <b>${esc(shortDate(date))}, ${esc(c.time||'')}</b> in its calendar.`;
     o.querySelector('#leaveSellers').innerHTML=list.map(s=>`<a class="ticket-link ${s.cls}" target="_blank" rel="noopener${s.sponsored?' sponsored':''}" href="${esc(s.url)}" data-seller="${esc(s.id)}"><span>${s.soldOut?'':'Continue to '}${esc(sellerLabel(s))} ↗</span></a>`).join('');
     o.querySelectorAll('#leaveSellers a').forEach(a=>{a.addEventListener('click',()=>{
       lastLeave={city:state.city,date,session,seller:a.dataset.seller,at:Date.now()};
@@ -210,7 +180,7 @@
     for(const {d,session,c} of list){
       const booked=isBooked(c);const part=partOf(c,d);
       const sl=booked?[]:sellers(c,d,'book');const price=booked?'':priceOf(c,d,sl);
-      const buy=sl.map(s=>{const own=s.id==='ltd'?ltdPerformance(c,d).price:'';return `<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"${own?' title="The lowest price on London Theatre Direct for this performance when we last checked"':''}><span>${sellerVerb(s)}${esc(sellerLabel(s))}${own?` · from <span class="seller-price" translate="no">${esc(own)}</span>`:''} ↗</span></button>`}).join('');
+      const buy=sl.map(s=>`<button type="button" class="book-seller ticket-link ${s.cls}" data-seller="${esc(s.id)}"><span>${sellerVerb(s)}${esc(sellerLabel(s))} ↗</span></button>`).join('');
       let status;
       if(c.bookingReference)status=`<span class="book-badge">✓ Booked · ${esc(c.bookingReference)}${c.seat?` · Seat ${esc(c.seat)}`:''}</span><button type="button" class="book-confirm">Edit confirmation</button>`;
       else if(booked)status=`<span class="book-badge">✓ Booked</span><button type="button" class="book-confirm">Add confirmation</button><button type="button" class="book-undo">Undo</button>`;
