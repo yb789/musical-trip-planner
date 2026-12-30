@@ -83,6 +83,9 @@ for (const city of CITIES) {
       await expect(filled).toBeVisible();
       await filled.click();
       await expect(page.locator("#dbdList button.pick.selected").first()).toBeVisible();
+      // 30 Dec 2026: a small "Stairs and step-free seats" link on the chosen show, when its theatre has a card on that page.
+      const covered = await page.evaluate(names => names.map(n => { const g = guideFor(n); return !!(g && window.mhSeatInfo(state.city, g.venue)); }), [matinee, evening]);
+      if (covered[0]) await expect(page.locator("#dbdList .card-links a.sit-link").first()).toBeVisible();
       await page.locator("#dbdBack").click();
       await page.locator("#planCalTab").click();
 
@@ -90,6 +93,9 @@ for (const city of CITIES) {
       await page.locator("#finishBtn").click();
       await page.locator("#finishYes").click();
       await expect(page.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
+      const sit = page.locator("#bookList a.sit-link");
+      await expect(sit).toHaveCount(covered.filter(Boolean).length);
+      for (const href of await sit.evaluateAll(as => as.map(a => a.getAttribute("href")))) expect(href).toMatch(new RegExp(`^/${city.key === "london" ? "london" : "new-york"}/step-free-seats/#[a-z0-9-]+$`));
       const sellers = page.locator("button.book-seller");
       expect(await sellers.count()).toBeGreaterThanOrEqual(2);
 

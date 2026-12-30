@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, WHERE_TO_SIT_SLUG, renderWhereToSit, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, STEP_FREE_SLUG, renderStepFree, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -16,7 +16,7 @@ import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 //   /london/sunday/ -> ?type=show&slug=sunday (West End shows on the next four Sundays)
 //   /london/shows-for-kids/ /new-york/shows-for-kids/ -> ?type=show&slug=shows-for-kids (family shows)
 //   /london/january-2027/ /new-york/january-2027/ … -> ?type=show&slug=<month>-<year> (next two months)
-//   /london/where-to-sit/ -> ?type=show&slug=where-to-sit (steps, lifts and step-free seats by theatre)
+//   /<city>/step-free-seats/ -> ?type=show&slug=step-free-seats (steps, lifts and step-free seats by theatre)
 //   /london/this-weekend/ /new-york/this-weekend/ -> ?type=show&slug=this-weekend (the coming Saturday and Sunday)
 //   /new-york/mlk-weekend/ -> ?type=show&slug=mlk-weekend (Martin Luther King weekend, Saturday to Monday)
 //   /new-york/presidents-day-weekend/ -> ?type=show&slug=presidents-day-weekend (Valentine's and Presidents' Day weekend)
@@ -123,9 +123,16 @@ export default async function handler(req, res) {
       html = renderKidsShows(city, { week });
       cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
     }
-    // /london/where-to-sit/ (30 Dec 2026): from lib/theatre-access.js and the show guide, no live data.
-    else if (type === "show" && city === "london" && slug === WHERE_TO_SIT_SLUG) {
-      html = renderWhereToSit(city);
+    // /london/step-free-seats/ and /new-york/step-free-seats/ (30 Dec 2026): from lib/theatre-access*.js and the show guide, no live data.
+    // The pages' first address, live for a few hours on 30 Dec 2026: send it to the new one for good.
+    else if (type === "show" && CITIES[city] && slug === "where-to-sit") {
+      res.statusCode = 301;
+      res.setHeader("Location", `/${city}/${STEP_FREE_SLUG}/`);
+      res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
+      return res.end();
+    }
+    else if (type === "show" && CITIES[city] && slug === STEP_FREE_SLUG) {
+      html = renderStepFree(city);
       cache = "public, max-age=600, s-maxage=43200, stale-while-revalidate=86400";
     }
     // /london/two-shows-one-day/ and /new-york/two-shows-one-day/ (10 Dec 2026): this week's matinees
