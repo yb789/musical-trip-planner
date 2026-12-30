@@ -247,6 +247,9 @@
   function applySearch(p,date,slot){
     const list=$(p+'List'),input=$(p+'Search'),msg=$(p+'Msg'),status=$(p+'SearchStatus');
     if(!list||!input||!msg)return;
+    // While searching, the line that explains the slot makes room for the results (small phones).
+    const hint=p==='pc'?$('pcModalHint'):$('dbd').querySelector('.dbd-hint');
+    if(hint)hint.hidden=!!query.trim();
     const mine=++askNo,cards=[...list.querySelectorAll('.show-card')],text=finder()?query:'';
     const say=(html,said)=>{msg.innerHTML=html;msg.hidden=!html;status.textContent=said};
     if(finder())finder().stopCount();
