@@ -4,8 +4,8 @@
 // a refused lookup was never tried again; the empty answer was cached; and the Christmas day pages
 // asked for every performance's link in the same instant.
 //
-// The first three tests check the site's code with a made-up Ticketmaster (local copy only). The
-// fourth renders a Christmas day page from the code and counts how many lookups are open at once.
+// The first five tests check the site's code with a made-up Ticketmaster (local copy only). The
+// sixth renders a Christmas day page from the code and counts how many lookups are open at once.
 // The last opens the planner (local copy or the deployed site) and checks its own second try.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -75,6 +75,59 @@ test.describe("Ticketmaster's request limit", () => {
     expect(r.again).toEqual({ ok: true, n: 1, stale: true });
     expect(r.calls).toBe(4); // the first answer, then three refused tries
     expect(r.together).toEqual({ ok: true, calls: 1 });
+  });
+
+  // 30 Dec 2026, live site: after three merges in one morning Ticketmaster refused every lookup, and the
+  // answers each server had kept in memory were gone with each deployment. They are now kept in the
+  // database (lib/tm-store.js); a made-up database stands in for it here.
+  test("answers outlive a deployment: they come from the database, for three hours, and for three days when Ticketmaster refuses", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`${SETUP}
+      const kept = new Map(), store = { async get(k) { return kept.get(k) || null; }, async put(k, value) { kept.set(k, { value: JSON.parse(JSON.stringify(value)), at: Date.now() }); } };
+      // Another copy of the code = a new deployment, with nothing in memory.
+      const fresh = async n => (await import("./lib/site-pages.js?deploy=" + n)).showPerformances;
+      const HOUR = 3600000, age = h => { for (const v of kept.values()) v.at = Date.now() - h * HOUR; };
+      const o = { start: "2026-12-11", days: 3, sleep, store };
+      const run = async (n, answers) => { const f = tm(answers), v = await (await fresh(n))("london", wicked, { ...o, fetchImpl: f }); return { ok: v.ok, n: v.performances.length, stale: !!v.stale, calls: f.calls }; };
+      const first = await run(1, [200]);
+      const second = await run(2, [200]);
+      age(4); const later = await run(3, [200]);
+      age(48); const refused = await run(4, [429]);
+      age(80); const tooOld = await run(5, [429]);
+      kept.clear(); await run(6, [500]); const failureKept = kept.size;
+      // A window that starts today, kept since yesterday or before: days that have passed are left out.
+      const day = n => new Date(Date.now() + n * 24 * HOUR).toISOString().slice(0, 10);
+      kept.set("london:wicked::35", { at: Date.now() - 60 * HOUR, value: { ok: true, performances: [{ date: day(-3), time: "19:30" }, { date: day(2), time: "19:30" }] } });
+      const passed = await (await fresh(7))("london", wicked, { sleep, store, fetchImpl: tm([429]) });
+      // A database that is down must not stop the lookup.
+      const { tmStore } = await import("./lib/tm-store.js"); process.env.DATABASE_URL = "postgresql://u:p@127.0.0.1:1/none"; const down = await tmStore.get("x"); await tmStore.put("x", {});
+      console.log(JSON.stringify({ first, second, later, refused, tooOld, failureKept, passed: passed.performances.map(p => p.date === day(2)), down }));`);
+    expect(r.first).toEqual({ ok: true, n: 1, stale: false, calls: 1 });
+    expect(r.second, "after a deployment, nothing is asked again").toEqual({ ok: true, n: 1, stale: false, calls: 0 });
+    expect(r.later, "after three hours it asks again").toEqual({ ok: true, n: 1, stale: false, calls: 1 });
+    expect(r.refused, "refused: the kept answer gives the button").toEqual({ ok: true, n: 1, stale: true, calls: 3 });
+    expect(r.tooOld.ok, "older than three days is not used").toBe(false);
+    expect(r.failureKept, "a failure is never kept").toBe(0);
+    expect(r.passed).toEqual([true]);
+    expect(r.down).toBeNull();
+  });
+
+  test("one lookup answers for a show's whole month, and a used-up day is not asked again and again", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`${SETUP}
+      const asked = [];
+      const month = async u => { asked.push([u.searchParams.get("startDateTime"), u.searchParams.get("endDateTime")]); return { ok: true, status: 200, json: async () => ({ _embedded: { events: [ev("2027-02-01", "19:30"), ev("2027-02-12", "19:30"), ev("2027-02-28", "14:30")] } }) }; };
+      const urls = []; for (const [date, time] of [["2027-02-01", "19:30"], ["2027-02-12", "19:30"], ["2027-02-28", "14:30"], ["2027-02-13", "19:30"]]) urls.push((await ask({ city: "london", name: "Wicked", date, time }, month)).body.url);
+      let calls = 0;
+      const spent = async () => { calls++; return { ok: false, status: 429, headers: new Headers({ "Rate-Limit": "5000", "Rate-Limit-Available": "0" }), text: async () => '{"fault":{"detail":{"errorcode":"policies.ratelimit.QuotaViolation"}}}' }; };
+      const v = await showPerformances("london", wicked, { start: "2027-05-01", days: 3, fetchImpl: spent, sleep });
+      const { tmPaused } = await import("./lib/site-pages.js");
+      console.log(JSON.stringify({ asked, urls, calls, reason: v.reason, limit: v.diag.limit, paused: tmPaused(), later: tmPaused(Date.now() + 6 * 60000) }));`);
+    expect(r.asked, "four dates in February, one lookup that covers the month").toEqual([["2027-01-31T00:00:00Z", "2027-03-05T00:00:00Z"]]);
+    expect(r.urls.map(Boolean)).toEqual([true, true, true, false]);
+    expect(r.urls[1]).toContain("2027-02-12");
+    expect(r).toMatchObject({ calls: 1, reason: "rate-limited", paused: true, later: false });
+    expect(r.limit.slice(0, 2)).toEqual(["5000", "0"]);
   });
 
   test("lookups to Ticketmaster are spaced out, and a refusal is not kept for the next visitor", () => {

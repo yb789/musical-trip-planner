@@ -46,9 +46,11 @@ export default async function handler(req, res) {
   if (!citySlug || !name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return send(400, { error: "city, name and date are required" });
   const show = entryForName(citySlug, name);
   if (!show) return send(200, { url: "" }, "public, s-maxage=86400, stale-while-revalidate=86400");
-  // UTC window around the local date (a New York 8pm show starts after midnight UTC).
+  // One lookup answers for the show's whole month (30 Dec 2026; it used to be one lookup per date, so a
+  // "this weekend" page needed over a hundred). A day more on both sides: Ticketmaster's window is UTC
+  // (a New York 8pm show starts after midnight UTC).
   // `req.tmOptions` exists only in the tests (a made-up Ticketmaster); a visitor's request can't set it.
-  const r = await showPerformances(citySlug, show, { ...(req.tmOptions || {}), start: addDays(date, -1), days: 3 });
+  const r = await showPerformances(citySlug, show, { ...(req.tmOptions || {}), start: addDays(date.slice(0, 7) + "-01", -1), days: 33 });
   // Ticketmaster refused the lookup ("too many requests"): no button for now, but the answer is not
   // kept (it used to be cached for five minutes, so the next visitors got no button either) and the
   // page is told to ask once more. Other failures are kept for a minute, not five.
