@@ -131,9 +131,28 @@
     list.hidden=false;input.setAttribute('aria-expanded','true');
     input.setAttribute('aria-activedescendant','pfOpt'+active);
   }
-  function hitsFor(text,trip){
-    const items=[...trip.keys()].map(name=>{const g=guideFor(name);return {name,title:cleanShowTitle(name),match:[squash(name),...(g?[squash(g.title),...(g.match||[])]:[])],familiar:!!(g&&g.familiar)}});
-    return window.mtpShowSearch.find(items,text).slice(0,MAX);
+  // The names (as the schedule writes them) that match what was typed, best first. Also used by the
+  // search box inside a slot's list (calendar-planner.js), through window.mhPlannerFind.match.
+  function matchNames(text,names){
+    const items=[...names].map(name=>{const g=guideFor(name);return {name,title:cleanShowTitle(name),match:[squash(name),...(g?[squash(g.title),...(g.match||[])]:[])],familiar:!!(g&&g.familiar)}});
+    return window.mtpShowSearch.find(items,text);
+  }
+  const hitsFor=(text,trip)=>matchNames(text,trip.keys()).slice(0,MAX);
+  // A name that is not on these dates: is it in the guide at all? -> {html,status,unknown}
+  function outside(text,datesId){
+    return window.mtpShowSearch._search(text,state.city).then(found=>{
+      const here=found.filter(s=>s.city===state.city)[0],there=found.filter(s=>s.city!==state.city)[0];
+      const place=c=>c==='london'?'London':'New York';
+      if(here)return {status:'Not playing on your dates',html:`<div class="pf-msg"><b translate="no">${esc(here.title)}</b> has no performances listed on your dates${here.ended?' (its run has ended)':here.upcoming?' (it has not opened yet)':''}. <a href="${esc(here.href)}">See its page for other dates</a>, or <button type="button" class="pf-link" id="${datesId}">change your dates</button>.</div>`};
+      if(there)return {status:'Plays in the other city',html:`<div class="pf-msg"><b translate="no">${esc(there.title)}</b> plays in ${place(there.city)}; this plan is for ${place(state.city)}. <a href="${esc(there.href)}">See its page</a>.</div>`};
+      return {status:'No shows found',unknown:true,html:''};
+    });
+  }
+  // Counted once the visitor has stopped typing, so half-typed names are not stored.
+  function countNone(text){
+    clearTimeout(noneTimer);
+    const said=String(text).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,40);
+    if(said.length>=3&&said!==lastNone)noneTimer=setTimeout(()=>{lastNone=said;track('show_search_none',said)},1500);
   }
   // The shows on the calendar, each with its colour, how often it plays and an ✕.
   function chipsHtml(trip){
@@ -180,18 +199,10 @@
     }
     closeList();
     draw(chips);
-    // Not on these dates: is it in the guide at all?
-    window.mtpShowSearch._search(text,state.city).then(found=>{
+    outside(text,'pfDates').then(o=>{
       if(mine!==seq)return;
-      const here=found.filter(s=>s.city===state.city)[0],there=found.filter(s=>s.city!==state.city)[0];
-      const place=c=>c==='london'?'London':'New York';
-      if(here)draw(`<div class="pf-msg"><b translate="no">${esc(here.title)}</b> has no performances listed on your dates${here.ended?' (its run has ended)':here.upcoming?' (it has not opened yet)':''}. <a href="${esc(here.href)}">See its page for other dates</a>, or <button type="button" class="pf-link" id="pfDates">change your dates</button>.</div>`+chips,'Not playing on your dates');
-      else if(there)draw(`<div class="pf-msg"><b translate="no">${esc(there.title)}</b> plays in ${place(there.city)}; this plan is for ${place(state.city)}. <a href="${esc(there.href)}">See its page</a>.</div>`+chips,'Plays in the other city');
-      else{
-        draw(`<div class="pf-msg">No show called “${esc(text.trim())}” on your dates or in our guide. Check the spelling, or open the filter below to see everything that is playing.</div>`+chips,'No shows found');
-        const said=String(text).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,40);
-        if(said.length>=3&&said!==lastNone)noneTimer=setTimeout(()=>{lastNone=said;track('show_search_none',said)},1500);
-      }
+      draw((o.html||`<div class="pf-msg">No show called “${esc(text.trim())}” on your dates or in our guide. Check the spelling, or open the filter below to see everything that is playing.</div>`)+chips,o.status);
+      if(o.unknown)countNone(text);
       const b=$('pfDates');if(b)b.onclick=()=>{const c=$('changeDatesBtn');if(c)c.click()};
     },()=>{});
   }
@@ -239,5 +250,5 @@
   renderDay=function(...a){const r=prevRenderDay.apply(this,a);try{render()}catch(e){console.error(e)}return r};
   document.addEventListener('mh-kinds-change',()=>{try{render()}catch(e){}});
   render();
-  window.mhPlannerFind={render,shown:()=>shown.map(s=>({...s}))};
+  window.mhPlannerFind={render,match:matchNames,outside,countNone,stopCount:()=>clearTimeout(noneTimer),shown:()=>shown.map(s=>({...s}))};
 })();

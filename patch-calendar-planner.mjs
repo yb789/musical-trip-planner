@@ -70,7 +70,7 @@ replaceCount(
 // Pop-up: before the other overlays, so the duplicate / deselect confirmations open on top of it.
 replaceCount(
   '<div id="duplicateOverlay" class="overlay',
-  '<div id="pcOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pcModalTitle"><div class="modal pc-modal"><div class="pc-modal-head"><div><div class="small" id="pcModalDate"></div><h2 id="pcModalTitle"></h2><div class="small" id="pcModalHint"></div></div><button id="pcClose" type="button" aria-label="Close">✕</button></div><div id="pcList"></div></div></div>\n<div id="duplicateOverlay" class="overlay',
+  '<div id="pcOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pcModalTitle"><div class="modal pc-modal"><div class="pc-modal-head"><div><div class="small" id="pcModalDate"></div><h2 id="pcModalTitle"></h2></div><button id="pcClose" type="button" aria-label="Close">✕</button><div id="pcSearchBox"></div></div><div class="small" id="pcModalHint"></div><div id="pcMsg" class="sl-msg" hidden></div><div id="pcSearchStatus" class="pf-sr" role="status" aria-live="polite"></div><div id="pcList"></div></div></div>\n<div id="duplicateOverlay" class="overlay',
   1, 'overlay anchor');
 
 // Opening text now describes the calendar.
