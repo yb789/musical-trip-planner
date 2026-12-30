@@ -80,6 +80,12 @@ test.describe("Broadway vs the West End", () => {
   });
 
   test("the page opens, fits the screen, its links work and the file downloads", async ({ page, request }) => {
+    // Four of the linked pages read the live schedule. On GitHub's machines the first such read of the
+    // Broadway site can take over half a minute, and this file runs before any test has done it: opened
+    // one after the other the links ran past the usual 60 seconds twice on 30 Dec 2026. So they are
+    // opened four at a time (all at once would crowd Ticketmaster's five lookups a second), and the
+    // test may take three minutes.
+    test.setTimeout(180_000);
     const res = await page.goto(URL_);
     expect(res.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Broadway vs the West End: the quiet nights and the finish times");
@@ -93,7 +99,11 @@ test.describe("Broadway vs the West End", () => {
     }
     const links = await page.locator('main a[href^="/"]').evaluateAll(as => [...new Set(as.map(a => a.getAttribute("href")))].filter(h => !h.includes("#") && !h.includes("?")));
     expect(links.length).toBeGreaterThan(10);
-    for (const href of links) expect((await apiGet(request, href)).status(), href).toBe(200);
+    const answers = [], waiting = [...links];
+    const open = async () => { for (let href; (href = waiting.shift());) answers.push([href, (await apiGet(request, href, { timeout: 150_000 })).status()]); };
+    await Promise.all([open(), open(), open(), open()]);
+    expect(answers.length).toBe(links.length);
+    expect(answers.filter(([, status]) => status !== 200), "links that don't open").toEqual([]);
     const csv = await apiGet(request, links.find(h => h.endsWith(".csv")));
     expect(await csv.text()).toContain("City,Show,Theatre");
   });
