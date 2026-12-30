@@ -19,6 +19,12 @@ test.describe("Broadway vs the West End", () => {
       console.log(JSON.stringify({ data: THEATRE_WEEK, page: renderGuide("broadway-vs-west-end"), index: renderGuidesIndex(), rt: renderRunningTimes("london"), two: renderGuide("two-shows-one-day"), sitemap: sitemapXml("2026-12-30"),
         csv: fs.readFileSync("static/data/west-end-broadway-week-" + THEATRE_WEEK.week + ".csv", "utf8") }));`);
     const page = text(r.page.split("<main>")[1].split("</main>")[0]);
+    // The comparison with the Broadway League's list was made by hand, for this week only.
+    expect(r.data.week, "a new week needs a new comparison with broadway.org (CROSS_CHECK in lib/theatre-week.js)").toBe("2027-01-25");
+    expect(page).toContain(`All ${r.data["new-york"].shows.length} shows have the same times there on all seven days`);
+    const sundays = r.data.checks.map(w => w["new-york"].sunday);
+    expect(page).toContain(`from ${Math.min(...sundays)} to ${Math.max(...sundays)} shows; the busiest is the Sunday before Martin Luther King Day`);
+    expect(sundays.indexOf(Math.max(...sundays)), "the week that ends on Sunday 17 January").toBe(r.data.checks.findIndex(w => w.week === "2027-01-11"));
     const length = s => { const m = /^(\d+)h(?: (\d+)m)?/.exec(s.runtime); return m ? m[1] * 60 + Number(m[2] || 0) : 0; };
     const minute = t => t.split(":")[0] * 60 + Number(t.split(":")[1]);
     const shown = m => `${Math.floor(m / 60) - 12}:${String(m % 60).padStart(2, "0")} pm`;
