@@ -68,4 +68,50 @@ test.describe("SeatPlan's show list", () => {
     expect(r.whole.sp).toBe(true);
     expect(r.whole.cache).toContain("s-maxage=21600");
   });
+
+  // 30 Dec 2026: the list was in each server's memory only, so every merge emptied it. `fresh` loads the
+  // code anew, as a new deployment does; the made-up database stays.
+  test("a whole list is shared through the database, so a new deployment doesn't read SeatPlan again", () => {
+    const r = inSite(`${SETUP}
+      const kept = new Map(), store = { async get(k) { return kept.get(k) || null; }, async put(k, value) { kept.set(k, { value: JSON.parse(JSON.stringify(value)), at: Date.now() }); } };
+      let n = 0; const fresh = () => import("./lib/seatplan.js?deploy=" + ++n);
+      const names = async m => ({ n: (await m.loadSeatPlanShows("london", { store })).map(s => s.name), ready: m.seatPlanListReady("london"), reads });
+      const out = {};
+      down = true; await names(await fresh()); out.halfKept = kept.size;   // a half list is not passed on
+      down = false; reads = 0; out.first = await names(await fresh());
+      clock += 5 * 3600e3; out.deployed = await names(await fresh());      // no new reads
+      down = true; clock += 2 * 3600e3; out.old = await names(await fresh()); // old, and a page fails: nothing is lost
+      clock += 4 * 86400e3; out.tooOld = await names(await fresh());       // more than three days: not used
+      down = false; reads = 0; const bad = { async get() { return null; }, async put() {} };
+      out.noDatabase = (await (await fresh()).loadSeatPlanShows("london", { store: bad })).length;
+      console.log(JSON.stringify(out));`);
+    expect(r).toEqual({
+      halfKept: 0,
+      first: { n: ["first-show", "second-show"], ready: true, reads: 2 },
+      deployed: { n: ["first-show", "second-show"], ready: true, reads: 2 },
+      old: { n: ["first-show", "second-show"], ready: false, reads: 4 },
+      tooOld: { n: ["first-show"], ready: false, reads: 6 },
+      noDatabase: 2,
+    });
+  });
+
+  test("dates with tickets are shared too, but an old answer never says sold out", () => {
+    const r = inSite(`
+      const kept = new Map(), store = { async get(k) { return kept.get(k) || null; }, async put(k, value) { kept.set(k, { value: JSON.parse(JSON.stringify(value)), at: now }); } };
+      let n = 0, reads = 0, status = 200, now = Date.parse("2026-12-30T08:00:00Z");
+      const fetchImpl = async () => { reads++; return { status, text: async () => '<a href="/london/x-tickets/tickets/2-jan-2027/7-30pm/">x</a>' }; };
+      const ask = async () => { const m = await import("./lib/seatplan-availability.js?deploy=" + ++n); const a = await m.seatPlanAvailability("https://seatplan.com/london/x-tickets/", { fetchImpl, now, store }); return { ok: a.ok, listed: a.listed, reads }; };
+      const out = {};
+      status = 403; out.refused = await ask(); out.refusedKept = kept.size;
+      status = 200; out.first = await ask();
+      status = 403; now += 2 * 3600e3; out.deployed = await ask();
+      now += 2 * 3600e3; out.old = await ask();
+      console.log(JSON.stringify(out));`);
+    expect(r).toEqual({
+      refused: { ok: false, listed: [], reads: 1 }, refusedKept: 0,
+      first: { ok: true, listed: ["2027-01-02"], reads: 2 },
+      deployed: { ok: true, listed: ["2027-01-02"], reads: 2 },
+      old: { ok: false, listed: [], reads: 3 },
+    });
+  });
 });
