@@ -533,7 +533,22 @@
     return g ? `<div class="mh-note mh-green mh-linkshow"><div><b translate="no">♥ ${h(g.title)}</b> is on your shortlist. Pick your dates to see which days it’s playing.</div></div>` : '';
   }
 
+  // New Year's Eve / New Year's Day links until those days are over in each city, then "ending soon" and
+  // "coming soon" in their place (30 Dec 2026). patch-show-helper.mjs writes both sets into #mh-browse, the
+  // line in the planner's intro; the opening screen's "Or explore first" row gets the chosen city's two.
+  function soonLinks(city) {
+    const today = cityNow(city).date;
+    const line = [...document.querySelectorAll(`#mh-browse [data-city="${city}"]`)];
+    line.filter(x => x.dataset.until).forEach(x => { x.hidden = x.dataset.until < today; });
+    const over = !line.some(x => x.dataset.until && !x.hidden);
+    line.filter(x => 'soon' in x.dataset).forEach(x => { x.hidden = !over; });
+    if (!over) return '';
+    const at = city === 'london' ? '/london' : '/new-york';
+    return `<a href="${at}/closing-soon/">Ending soon in ${cityName(city)}</a> <a href="${at}/coming-soon/">Coming soon to ${cityName(city)}</a> `;
+  }
+
   function renderWelcome() {
+    const soon = CITIES.map(soonLinks)[CITIES.indexOf(hs.city)];
     const saved = savedShowCount();
     const shortN = (hs.short[hs.city] || []).length;
     const typed = hs.show ? '' : ($id('mhSearch')?.querySelector('input')?.value || '');
@@ -561,7 +576,7 @@
         ${kindsFor(hs.city).map(([id, label]) => `<label class="mh-kind${id === 'musical' ? ' mh-kind-fixed' : ''}"><input type="checkbox" data-act="kind" data-kind="${id}" ${hs.kinds.includes(id) ? 'checked' : ''} ${id === 'musical' ? 'disabled' : ''}> ${label}</label>`).join('')}
       </div>
       <p class="small mh-kinds-note">Musicals are always included. Tick the others to see them in the planner too — ${hs.city === 'broadway' ? 'Off-Broadway musicals such as Little Shop of Horrors, ' : ''}Harry Potter and the Cursed Child, Stranger Things, ABBA Voyage, ${hs.city === 'broadway' ? 'the Rockettes and every concert and show at Radio City Music Hall' : 'concerts at London theatres and halls'}, and more.</p>
-      <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> <a href="/guides/">Theatre trip guides</a></nav>
+      <nav class="mh-browse" aria-label="Browse"><span>Or explore first:</span> <a href="/london/">West End musicals</a> <a href="/new-york/">Broadway musicals</a> ${soon}<a href="/guides/">Theatre trip guides</a></nav>
     </div>`;
     // "Find a show by name" (static/show-search.js). The screen is redrawn when a city or a kind is
     // tapped, so what was typed is carried over. If that script has not loaded yet, it fills the box itself.

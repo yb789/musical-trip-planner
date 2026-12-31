@@ -151,6 +151,56 @@ test.describe("links to the New Year pages", () => {
       await expect(browse.locator('a[href$="/new-years-eve/"]')).toHaveCount(0);
     }
   });
+
+  // 30 Dec 2026: the links change by the date in each city, without a new build on the day.
+  const SOON = c => [`/${c}/closing-soon/`, `/${c}/coming-soon/`];
+  const shown = page => page.locator("#mh-browse a").evaluateAll(l => l.filter(a => !a.closest("[hidden]")).map(a => a.getAttribute("href")));
+  const pills = page => page.locator(".mh-browse a").evaluateAll(l => l.map(a => a.getAttribute("href")));
+
+  test("the home page's source links the ending-soon and coming-soon pages, for Google", async ({ request }) => {
+    const html = await (await apiGet(request, "/")).text();
+    const line = html.match(/<p id="mh-browse"[\s\S]*?<\/p>/)[0];
+    for (const url of [...SOON("london"), ...SOON("new-york"), "/guides/", "/about/"]) expect(line).toContain(`href="${url}"`);
+  });
+
+  test("after New Year's Day in each city, ending soon and coming soon take the holiday links' place", async ({ page }) => {
+    // Put this winter's holiday links in the page whatever day it was built, as a build in December does.
+    await page.route(u => u.pathname === "/", async route => {
+      const res = await route.fetch();
+      const add = [["london", "london"], ["broadway", "new-york"]].map(([key, c]) => [["eve", "2026-12-31"], ["day", "2027-01-01"]]
+        .map(([d, until]) => `<span data-city="${key}" data-until="${until}"> · <a href="/${c}/new-years-${d}/">New Year</a></span>`).join("")).join("");
+      const body = (await res.text()).replace(/<span data-city="\w+" data-until[\s\S]*?<\/span>/g, "").replace(/(<p id="mh-browse"[\s\S]*?)<\/p>/, (m, a) => a + add + "</p>");
+      await route.fulfill({ response: res, body });
+    });
+    const nye = c => `/${c}/new-years-eve/`, nyd = c => `/${c}/new-years-day/`;
+    const at = async (when, yes, no) => {
+      await page.clock.setFixedTime(new Date(when));
+      await page.goto("/");
+      await expect(page.locator(".mh-browse")).toBeVisible();
+      const links = await shown(page);
+      for (const url of yes) expect(links, when).toContain(url);
+      for (const url of no) expect(links, when).not.toContain(url);
+      return pills(page);
+    };
+    const [ldn, ny] = [SOON("london"), SOON("new-york")];
+    expect(await at("2026-12-31T12:00:00Z", [nye("london"), nyd("london"), nye("new-york"), nyd("new-york")], [...ldn, ...ny])).not.toContain(ldn[0]);
+    // New Year's Day: the day before is over, the swap has not come yet.
+    expect(await at("2027-01-01T23:30:00Z", [nyd("london"), nyd("new-york")], [nye("london"), nye("new-york"), ...ldn, ...ny])).not.toContain(ldn[0]);
+    // 00:30 on 2 January in London is still New Year's Day in New York.
+    expect(await at("2027-01-02T00:30:00Z", [...ldn, nyd("new-york")], [nyd("london"), ...ny])).toEqual(expect.arrayContaining(ldn));
+    await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
+    expect(await pills(page)).not.toContain(ny[0]);
+    await at("2027-01-02T05:30:00Z", [...ldn, ...ny], [nye("london"), nyd("london"), nye("new-york"), nyd("new-york")]);
+    // The opening screen's row follows the chosen city, and fits the screen.
+    await page.getByRole("button", { name: "New York · Broadway", exact: true }).click();
+    expect(await pills(page)).toEqual(expect.arrayContaining(ny));
+    expect(await pills(page)).not.toContain(ldn[0]);
+    await expect(page.locator(".mh-browse").getByRole("link", { name: "Ending soon in New York" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "London · West End", exact: true }).click();
+    await page.locator(".mh-browse").getByRole("link", { name: "Ending soon in London" }).click();
+    await expect(page).toHaveURL(/\/london\/closing-soon\/$/);
+  });
 });
 
 test.describe("the new pages open", () => {

@@ -28,6 +28,13 @@
       if(m&&m.soldOut)return 'Sold out on '+(PRICE_SRC[state.city]||'the listing');
       return m&&m.from&&list.length&&list.every(opensPriceSite)?'from '+m.from:'';}catch(e){return ''}
   }
+  // 30 Dec 2026 (Yuval): a small link to this theatre's part of /<city>/step-free-seats/ (stairs, elevators, step-free
+  // seats), in a new tab so the plan stays open. window.mhSeatInfo comes from patch-step-free-seats.mjs; a theatre
+  // that page doesn't cover gets no link. The guide's venue first: the live schedule often only says "New York".
+  function sitLink(c){
+    try{const g=typeof guideFor==='function'?guideFor(c.name):null;const url=window.mhSeatInfo&&(window.mhSeatInfo(state.city,g&&g.venue)||window.mhSeatInfo(state.city,venueOf(c)));
+      return url?`<a class="sit-link" target="_blank" rel="noopener" href="${esc(url)}">Stairs and step-free seats ↗</a>`:'';}catch(e){return ''}
+  }
   function partOf(c,d){try{return typeof partLabel==='function'?partLabel(c.name,c.time,d):''}catch(e){return ''}}
 
   // Where this performance can be bought. src tags the affiliate subId (planner- / book-).
@@ -89,7 +96,7 @@
     if(booked)h+='<span class="card-booked">✓ Booked</span>';
     if(list.length)h+=`<button type="button" class="buy-link" data-date="${esc(d)}" data-session="${esc(session)}">${booked?'Ticket sites':'Buy tickets'} ↗</button>`;
     if(!booked&&list.length)h+='<span class="buy-hint">or book them all when you finish planning</span>';
-    return h;
+    return h+sitLink(c);
   };
 
   // ---- "Leaving the planner" dialog ----
@@ -185,7 +192,7 @@
       if(c.bookingReference)status=`<span class="book-badge">✓ Booked · ${esc(c.bookingReference)}${c.seat?` · Seat ${esc(c.seat)}`:''}</span><button type="button" class="book-confirm">Edit confirmation</button>`;
       else if(booked)status=`<span class="book-badge">✓ Booked</span><button type="button" class="book-confirm">Add confirmation</button><button type="button" class="book-undo">Undo</button>`;
       else status=`<button type="button" class="book-mark">Mark as booked</button>`;
-      h+=`<li class="book-row${booked?' booked':''}" data-date="${esc(d)}" data-session="${esc(session)}"><div class="book-info"><div class="book-when">${esc(shortDate(d))} · ${esc(SESSION_LABEL[session])} ${esc(c.time||'')}${part?` · ${esc(part)}`:''}</div><div class="book-show" data-show="${esc(c.name)}">${esc(title(c))}${typeof kindPill==='function'?kindPill(c.name):''}${price?` <span class="book-price">${esc(price)}</span>`:''}</div>${venueOf(c)?`<div class="book-venue">${esc(venueOf(c))}</div>`:''}</div><div class="book-actions">${buy}${status}</div></li>`;
+      h+=`<li class="book-row${booked?' booked':''}" data-date="${esc(d)}" data-session="${esc(session)}"><div class="book-info"><div class="book-when">${esc(shortDate(d))} · ${esc(SESSION_LABEL[session])} ${esc(c.time||'')}${part?` · ${esc(part)}`:''}</div><div class="book-show" data-show="${esc(c.name)}">${esc(title(c))}${typeof kindPill==='function'?kindPill(c.name):''}${price?` <span class="book-price">${esc(price)}</span>`:''}</div>${venueOf(c)?`<div class="book-venue">${esc(venueOf(c))}</div>`:''}${sitLink(c)}</div><div class="book-actions">${buy}${status}</div></li>`;
     }
     h+='</ol>';
     box.innerHTML=h;

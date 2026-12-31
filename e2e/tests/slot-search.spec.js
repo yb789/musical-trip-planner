@@ -14,12 +14,23 @@ async function openPlanner(page, startButton = "London · West End") {
   await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: SCHEDULE_WAIT });
 }
-// Opens the first empty slot of that kind in the calendar ("pc") or in Day by day ("dbd").
-async function openSlot(page, view, slot) {
-  if (view === "dbd") await page.locator("#scheduleTab").click();
-  await page.locator(`${view === "pc" ? "#planCal" : "#dbd"} button.pc-slot.empty[data-slot="${slot}"]`).first().click();
+// Opens an empty slot of that kind in the calendar ("pc") or in Day by day ("dbd"): the one on `date`,
+// or the first one of the trip.
+async function openSlot(page, view, slot, date) {
+  if (view === "dbd") {
+    await page.locator("#scheduleTab").click();
+    if (date) await page.locator("#dayStrip .day-btn").nth(await page.evaluate(d => days().indexOf(d), date)).click();
+  }
+  await page.locator(`${view === "pc" ? "#planCal" : "#dbd"} button.pc-slot.empty[data-slot="${slot}"]${date ? `[data-date="${date}"]` : ""}`).first().click();
   await expect(page.locator(`#${view}Search`)).toBeVisible();
   await expect(cards(page, view).first()).toBeVisible();
+}
+// The trip day with the most shows in that slot, by the calendar's own "Choose · 25 shows" (the first
+// one when equal). A live trip can start on a thin day: on Sunday 10 January 2027 London had one evening
+// musical, and one show leaves nothing to filter (31 Dec 2026, six failures on the live site).
+async function busiestDay(page, slot) {
+  const list = await page.locator(`#planCal button.pc-slot.empty[data-slot="${slot}"]`).evaluateAll(bs => bs.map(b => ({ date: b.dataset.date, n: Number((b.textContent.match(/(\d+) shows?/) || [])[1] || 0) })));
+  return list.reduce((best, x) => (x.n > best.n ? x : best)).date;
 }
 const cards = (page, view) => page.locator(`#${view}List .show-card`).filter({ visible: true });
 const titles = (page, view) => cards(page, view).locator(".show-title").evaluateAll(l => l.map(x => x.dataset.show));
@@ -27,8 +38,10 @@ const fits = page => page.evaluate(() => document.documentElement.scrollWidth <=
 
 for (const startButton of ["London · West End", "New York · Broadway"]) for (const view of ["pc", "dbd"]) {
   test(`${startButton}, ${view === "pc" ? "calendar" : "day by day"}: typing filters the slot's list, and choosing fills the slot`, async ({ page }) => {
+    // The sample schedule gets a thin first day too: a single evening show (see busiestDay).
+    if (LOCAL) await thinFirstDay(page);
     await openPlanner(page, startButton);
-    await openSlot(page, view, "evening");
+    await openSlot(page, view, "evening", await busiestDay(page, "evening"));
     const box = page.locator(`#${view}Search`), all = await titles(page, view);
     expect(all.length).toBeGreaterThan(1);
 
@@ -178,6 +191,16 @@ async function longList(page) {
       s.shows.push({ name: `Sample Musical ${i}`, venue: "Sample Theatre", ticketUrl: "", sourceTicketUrl: "", infoUrl: "", kind: "musical" });
       for (const d of Object.keys(s.schedule)) s.schedule[d].push([`Sample Musical ${i}`, "19:30", {}]);
     }
+    return route.fulfill({ json: s });
+  });
+}
+
+// Only one musical on the first evening of the trip, as on a real Sunday.
+async function thinFirstDay(page) {
+  await page.context().route("**/api/schedule?**", route => {
+    const q = new URL(route.request().url()).searchParams, s = sampleSchedule(q.get("city"), q.get("start"), q.get("end"));
+    const first = Object.keys(s.schedule)[0];
+    s.schedule[first] = s.schedule[first].filter(([n, t]) => t !== "19:30" || n === "Wicked");
     return route.fulfill({ json: s });
   });
 }
