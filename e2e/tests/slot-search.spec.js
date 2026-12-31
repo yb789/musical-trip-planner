@@ -38,7 +38,7 @@ const fits = page => page.evaluate(() => document.documentElement.scrollWidth <=
 
 for (const startButton of ["London · West End", "New York · Broadway"]) for (const view of ["pc", "dbd"]) {
   test(`${startButton}, ${view === "pc" ? "calendar" : "day by day"}: typing filters the slot's list, and choosing fills the slot`, async ({ page }) => {
-    // The sample schedule gets a thin first day too: a single evening show (see busiestDay).
+    // The sample schedule gets a thin first day (one evening show, see busiestDay) and then a day with no matinee.
     if (LOCAL) await thinFirstDay(page);
     await openPlanner(page, startButton);
     await openSlot(page, view, "evening", await busiestDay(page, "evening"));
@@ -64,7 +64,14 @@ for (const startButton of ["London · West End", "New York · Broadway"]) for (c
     await expect(page.locator(`${host} button.pc-slot.filled[data-slot="evening"]`)).toContainText(title);
 
     // The next slot starts with an empty box and its whole list.
-    await page.locator(`${host} button.pc-slot.empty`).first().click();
+    // Day by day shows one day at a time, and a day with evening shows only has no slot left now: then
+    // go to the next day that has one (31 Dec 2026, three failures on the live site).
+    const next = page.locator(`${host} button.pc-slot.empty`).first();
+    if (view === "dbd") for (const day of await page.locator("#dayStrip .day-btn").all()) {
+      if (await next.count()) break;
+      await day.click();
+    }
+    await next.click();
     await expect(box).toHaveValue("");
     await expect(cards(page, view)).toHaveCount(await page.locator(`#${view}List .show-card`).count());
   });
@@ -199,8 +206,10 @@ async function longList(page) {
 async function thinFirstDay(page) {
   await page.context().route("**/api/schedule?**", route => {
     const q = new URL(route.request().url()).searchParams, s = sampleSchedule(q.get("city"), q.get("start"), q.get("end"));
-    const first = Object.keys(s.schedule)[0];
+    const [first, second] = Object.keys(s.schedule);
     s.schedule[first] = s.schedule[first].filter(([n, t]) => t !== "19:30" || n === "Wicked");
+    // The day the test picks has evening shows only, like Thursdays on Broadway (31 Dec 2026).
+    if (second) s.schedule[second] = s.schedule[second].filter(([, t]) => t === "19:30");
     return route.fulfill({ json: s });
   });
 }
