@@ -15,6 +15,34 @@ const inSite = code => JSON.parse(execFileSync(process.execPath, ["--input-type=
 const CODE_ONLY = "checks the site's code; runs with the local copy, where the site's packages are installed";
 
 test.describe("show-page ticket box", () => {
+  // 1 Jan 2027 (Yuval, on Hamilton's "Tickets from $944": "we don't trust these numbers"): the number was
+  // Broadway.com's, above SeatPlan and Ticketmaster buttons. A price needs its own seller's button beside it.
+  for (const [city, id, sym] of [["new-york", "hamilton", "$"], ["london", "hamilton", "£"]]) {
+    test(`no price from a site without a button: ${city}`, () => {
+      test.skip(!LOCAL, CODE_ONLY);
+      const run = prices => inSite(`import { renderShow, findShow } from "./lib/site-pages.js";
+        process.env.TICKETMASTER_API_KEY = "test";
+        const now = Date.parse("2026-11-27T10:00:00Z"), show = findShow("${city}", "${id}");
+        const ev = (date, time, price) => ({ name: show.title, url: "https://www.ticketmaster.com/x/event/" + date + time.replace(":", ""),
+          dates: { start: { localDate: date, localTime: time + ":00", dateTime: date + "T" + time + ":00Z" }, status: { code: "onsale" } },
+          priceRanges: price ? [{ min: price, currency: "${sym === "$" ? "USD" : "GBP"}" }] : [] });
+        const schedule = { shows: [], schedule: { "2026-11-28": [[show.title, "14:30", { from: "${sym}944" }], [show.title, "19:30", { from: "${sym}944" }]] } };
+        const events = [ev("2026-11-28", "14:30", ${prices[0]}), ev("2026-11-28", "19:30", ${prices[1]})];
+        console.log(JSON.stringify(await renderShow("${city}", "${id}", { now, schedule, seatPlanPage: "https://seatplan.com/x/hamilton-tickets/",
+          fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ _embedded: { events } }) }) })));`);
+      const r = { plain: run([0, 0]), own: run([89, 0]) };
+      const shown = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      expect(shown(r.plain)).toContain("Next matinee Sat 28 Nov · 2:30 pm");
+      expect(shown(r.plain)).not.toMatch(/[£$]\d/);
+      expect(shown(r.plain)).not.toContain("starting price");
+      expect(shown(r.plain)).toContain("Each seller sets its own prices, so compare before you pay.");
+      // Ticketmaster's own price stays, by name, on its own performance only.
+      expect(shown(r.own).match(/[£$]\d+/g)).toEqual([`${sym}89`, `${sym}89`]);
+      expect(shown(r.own)).toContain(`${sym}89 lowest price seen on Ticketmaster`);
+      expect(shown(r.own)).toContain(`from ${sym}89 on Ticketmaster`);
+    });
+  }
+
   test("shows the next matinee and evening with /go ticket buttons", () => {
     test.skip(!LOCAL, CODE_ONLY);
     const r = inSite(`import { renderShow, nextPerformances } from "./lib/site-pages.js";

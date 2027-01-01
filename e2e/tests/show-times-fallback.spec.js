@@ -50,7 +50,10 @@ test.describe("show pages when Ticketmaster lists nothing", () => {
     expect(page).not.toContain("No performances of");
     expect(r.meta).toMatchObject({ tmOk: true, hasTimes: true });
     // The next ones: today's 2:30 pm has started (it is 3 pm in London), so tomorrow's matinee and tonight.
-    expect(text(box(r.html))).toContain("Next matinee Wed 30 Dec · 2:30 pm ends about 5:00 pm Tickets from £25");
+    expect(text(box(r.html))).toContain("Next matinee Wed 30 Dec · 2:30 pm ends about 5:00 pm London Theatre Direct ↗ SeatPlan ↗");
+    // No price: £25 is London Box Office's, and its button isn't here (1 Jan 2027).
+    expect(box(r.html) + dates(r.html)).not.toMatch(/[£$]\d/);
+    expect(text(box(r.html))).toContain("compare before you pay");
     expect(text(box(r.html))).toContain("Next evening Tue 29 Dec · 7:30 pm");
     // The later weeks are in the table too; a date the first copy covers is not taken from an older one.
     expect(text(dates(r.html))).toContain("Wed 6 Jan");
@@ -76,7 +79,8 @@ test.describe("show pages when Ticketmaster lists nothing", () => {
       console.log(JSON.stringify({ html: await renderShow("london", "test-small", { fetchImpl: nothing, now, seatPlanPage: null, schedule: week }) }));`);
     const all = links(box(r.html));
     expect(all.map(u => u.searchParams.get("u"))).toEqual(["https://www.londonboxoffice.co.uk/search/day/test-smallshow-tickets/2026/12/30/1/19"]);
-    expect(text(box(r.html))).toContain("London Box Office ↗");
+    // The price is London Box Office's own, so it stays, with its name.
+    expect(text(box(r.html))).toContain("Tickets from £18 lowest price seen on London Box Office London Box Office ↗");
   });
 
   test("timed entry is one line per session, and a sold-out session has no button", () => {
@@ -86,7 +90,7 @@ test.describe("show pages when Ticketmaster lists nothing", () => {
         "2026-12-30": t.map(x => ["Test Entryshow", x, { soldOut: true }]),
         "2026-12-31": t.map((x, i) => ["Test Entryshow", x, i ? { from: "$" + (90 + i) } : { soldOut: true }]) } };
       console.log(JSON.stringify({ html: await renderShow("new-york", "test-entry", { fetchImpl: nothing, now, seatPlanPage: null, schedule: ny }) }));`);
-    expect(text(dates(r.html))).toContain("Wed 30 Dec – 7:00 pm to 8:00 pm sold out Thu 31 Dec – 7:00 pm to 8:00 pm from $91 Broadway.com");
+    expect(text(dates(r.html))).toContain("Wed 30 Dec – 7:00 pm to 8:00 pm sold out Thu 31 Dec – 7:00 pm to 8:00 pm from $91 on Broadway.com Broadway.com");
     expect(links(dates(r.html))).toHaveLength(1);
     expect(text(box(r.html))).toContain("Next evening Thu 31 Dec · 7:00 pm to 8:00 pm");
     // 7 pm in New York is midnight in London.
