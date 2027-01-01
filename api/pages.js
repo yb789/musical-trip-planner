@@ -1,4 +1,5 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, STEP_FREE_SLUG, renderStepFree, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, STEP_FREE_SLUG, renderStepFree, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEK_SLUG, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { renderWeek, ticketmasterExtras } from "../lib/week-page.js";
 import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
 import { goClicksByShow } from "../lib/events.js";
@@ -18,6 +19,7 @@ import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 //   /london/january-2027/ /new-york/january-2027/ … -> ?type=show&slug=<month>-<year> (next two months)
 //   /<city>/step-free-seats/ -> ?type=show&slug=step-free-seats (steps, lifts and step-free seats by theatre)
 //   /london/this-weekend/ /new-york/this-weekend/ -> ?type=show&slug=this-weekend (the coming Saturday and Sunday)
+//   /london/this-week/ /new-york/this-week/ -> ?type=show&slug=this-week (the week's timetable; &week=<Monday> for a later week)
 //   /new-york/mlk-weekend/ -> ?type=show&slug=mlk-weekend (Martin Luther King weekend, Saturday to Monday)
 //   /new-york/presidents-day-weekend/ -> ?type=show&slug=presidents-day-weekend (Valentine's and Presidents' Day weekend)
 //   /new-york/no-intermission/ /london/no-interval/ -> ?type=show&slug=… (shows with no break)
@@ -197,6 +199,27 @@ export default async function handler(req, res) {
       try { spShows = await Promise.race([loadSeatPlanShows(CITIES[city].data), new Promise(r => setTimeout(() => r([]), 4000))]); } catch { spShows = []; }
       html = renderWeekend(city, week, { now, spShows });
       cache = week ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=10800" : "public, max-age=60, s-maxage=600";
+    }
+    // /london/this-week/ and /new-york/this-week/ (1 Jan 2027): the week's timetable, a tap on a time
+    // opens its ticket buttons. Same weeks and stored copies as the matinee page. A week that isn't
+    // offered (an old shared link) goes to the next seven days, keeping the link's tracking name.
+    else if (type === "show" && CITIES[city] && slug === WEEK_SLUG) {
+      const now = new Date(), weeks = matineeWeekOptions(now), week = String(q.week || "");
+      if (week && !weeks.includes(week)) {
+        const utm = /^[\w-]{1,60}$/.test(String(q.utm_source || "")) ? `?utm_source=${q.utm_source}` : "";
+        res.statusCode = 302;
+        res.setHeader("Location", `/${city}/${WEEK_SLUG}/${utm}`);
+        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600");
+        return res.end();
+      }
+      let data = null;
+      try { data = await cachedSchedule(city, week ? new Date(week + "T12:00:00Z") : now); } catch (err) { console.error("week schedule failed", city, err?.message || err); }
+      const [spShows, tm] = await Promise.all([
+        Promise.race([loadSeatPlanShows(CITIES[city].data), new Promise(r => setTimeout(() => r([]), 4000))]).catch(() => []),
+        data ? ticketmasterExtras(city, [data.start, data.end]) : { performances: [], complete: false }
+      ]);
+      html = renderWeek(city, data, { now, week, weeks, spShows, extras: tm.performances });
+      cache = data && tm.complete ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=10800" : "public, max-age=60, s-maxage=600, stale-while-revalidate=3600";
     }
     // /new-york/mlk-weekend/ (23 Dec 2026) and /new-york/presidents-day-weekend/ (28 Dec 2026): the Saturday and Sunday are the end of one stored week and
     // the holiday Monday starts the next; each week is read only while it is within 8 weeks. The first
