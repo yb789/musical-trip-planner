@@ -49,7 +49,7 @@ test("planner wording: plain status and filter, Matinee free, seller buttons, sa
   await expect(page.locator("#sidebarToggleLabel")).toHaveText(/^Hide shows you don't want · \d+ of \d+ shown$/);
   await expect(page.locator("body")).not.toContainText("performance slots");
   // The ticket disclaimer names every affiliate seller.
-  await expect(page.locator("body")).toContainText("Some ticket links (London Theatre Direct, SeatPlan, Ticketmaster) are affiliate links");
+  await expect(page.locator("body")).toContainText("Some ticket links (London Theatre Direct, SeatPlan, Ticketmaster) and the hotel links are affiliate links");
 
   await choose(page, "evening");
   await page.locator("#finishBtn").click();

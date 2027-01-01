@@ -35,7 +35,7 @@ mustReplace('<p class="book-intro"><b>No rush to book everything now: <b>the PDF
   'save note');
 
 mustReplace('Some ticket links (SeatPlan, Ticketmaster) are affiliate links',
-  'Some ticket links (London Theatre Direct, SeatPlan, Ticketmaster) are affiliate links', 'disclaimer');
+  'Some ticket links (London Theatre Direct, SeatPlan, Ticketmaster) and the hotel links are affiliate links', 'disclaimer');
 
 mustReplace('<button id="excelBtn" class="primary">Export to Excel</button><button id="pdfBtn" class="primary">Export to PDF</button><button id="icsBtn" class="primary">Add to calendar</button><button id="shareBtn2">Share link</button><button id="returnBtn">Return to planner</button>',
   '<button id="pdfBtn" class="primary">Save as PDF</button><button id="icsBtn">Add to calendar</button><button id="shareBtn2">Share link</button><button id="excelBtn" class="link-btn">Excel file</button><button id="returnBtn">Return to planner</button>',
