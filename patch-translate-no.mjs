@@ -30,9 +30,6 @@ rep('show-card title',
 rep('show-card venue',
   '<div class="show-venue">${esc(venue)}',
   '<div class="show-venue">' + span('${esc(venue)}'));
-rep('from price',
-  'from ${esc(m.from)}</span>',
-  'from ' + span('${esc(m.from)}') + '</span>');
 rep('one part chosen note',
   'Only one part of ${esc(cleanShowTitle(c.name))} is chosen',
   'Only one part of ' + span('${esc(cleanShowTitle(c.name))}') + ' is chosen');
