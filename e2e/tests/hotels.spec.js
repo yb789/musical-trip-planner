@@ -17,13 +17,16 @@ const LYCEUM = "https://www.stay22.com/allez/booking?address=Lyceum%20Theatre%2C
 test("/go takes only our own hotel search, and builds the address with our partner name itself", () => {
   test.skip(!LOCAL, CODE_ONLY);
   const r = inSite(`import { resolve, continuePage } from "./lib/go.js";
+    import { hotelPage } from "./lib/hotels.js";
     import { normalizeEvent } from "./lib/events.js";
     const t = u => resolve({ u, subId1: "hotelshow-the-lion-king" })?.target ?? null;
     const ok = ${JSON.stringify(LYCEUM)};
     console.log(JSON.stringify({ ok: resolve({ u: ok, subId1: "hotelshow-the-lion-king" }),
       stolen: t(ok + "&aid=someone-else&campaign=x&link=https%3A%2F%2Fevil.example"), noDates: t("https://www.stay22.com/allez/booking?address=Minskoff%20Theatre%2C%20New%20York"),
+      renamed: t("https://www.stay22.com/allez/booking?address=Tom%20Stoppard%20Theatre%2C%20London"),
+      unknown: [hotelPage("london", "Some New Theatre"), hotelPage("new-york", "New York"), hotelPage("new-york", "constructor")],
       backwards: t(ok.replace("2027-03-14", "2027-03-01")),
-      bad: ["https://www.stay22.com/", "https://www.stay22.com/allez/expedia?address=Lyceum%20Theatre%2C%20London", "https://www.stay22.com/allez/booking", "https://www.stay22.com/allez/booking?address=Hotel%2C%20Paris",
+      bad: ["https://www.stay22.com/", "https://www.stay22.com/allez/expedia?address=Lyceum%20Theatre%2C%20London", "https://www.stay22.com/allez/booking", "https://www.stay22.com/allez/booking?address=Hotel%2C%20Paris", "https://www.stay22.com/allez/booking?address=Some%20New%20Theatre%2C%20London",
         "https://www.stay22.com.evil.example/allez/booking?address=Lyceum%20Theatre%2C%20London", "http://www.stay22.com/allez/booking?address=Lyceum%20Theatre%2C%20London", "https://www.booking.com/"].map(t),
       page: continuePage("stay22", "/go"), beacon: normalizeEvent({ event: "hotel_click", page: "/" }) }));`);
   const target = "https://www.stay22.com/allez/booking?aid=musicaltripplanner&address=Lyceum%20Theatre%2C%20London&checkin=2027-03-11&checkout=2027-03-14&adults=2&campaign=hotelshow_the_lion_king";
@@ -32,6 +35,10 @@ test("/go takes only our own hotel search, and builds the address with our partn
   expect(r.noDates).toBe("https://www.stay22.com/allez/booking?aid=musicaltripplanner&address=Minskoff%20Theatre%2C%20New%20York&adults=2&campaign=hotelshow_the_lion_king");
   expect(r.backwards).not.toContain("checkin");
   expect(r.bad).toEqual(r.bad.map(() => null));
+  // 1 Jan 2027: Booking.com doesn't know the Tom Stoppard Theatre's new name and showed hotels in Oxford, so a
+  // theatre it can't find goes by its place on the map, and one nobody has tried yet gets no link.
+  expect(r.renamed).toContain("address=Tom%20Stoppard%20Theatre%2C%20London&lat=51.51&lng=-0.1275&");
+  expect(r.unknown).toEqual(["", "", ""]);
   // The page a visitor without the click stamp sees speaks of hotels, not tickets.
   expect(r.page).toContain("Hotels are booked on Booking.com's own site.");
   expect(r.page).toContain("check that it shows the right place and dates");
@@ -59,10 +66,10 @@ test("hotel clicks are counted apart from ticket clicks, and programs are not co
   expect(r.none).toEqual([]);
 });
 
-test("every show that is on has one hotel link, under its tickets; a closed show has none", () => {
+test("a show that is on has one hotel link, under its tickets, if its theatre was tried; a closed show has none", () => {
   test.skip(!LOCAL, CODE_ONLY);
   const r = inSite(`import fs from "node:fs"; import { renderShow } from "./lib/site-pages.js";
-    import { readHotelPage } from "./lib/hotels.js";
+    import { readHotelPage, hotelPage } from "./lib/hotels.js";
     process.env.TICKETMASTER_API_KEY = "test";
     const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({}) });
     const now = Date.parse("2027-01-01T10:00:00Z"), out = [];
@@ -70,17 +77,19 @@ test("every show that is on has one hotel link, under its tickets; a closed show
       for (const s of JSON.parse(fs.readFileSync("data/shows-" + file + ".json", "utf8")).shows) {
         const html = await renderShow(city, s.id, { fetchImpl, now, seatPlanPage: null });
         const links = [...html.replace(/&#39;/g, "'").matchAll(/href="\\/go\\?u=([^&"]*stay22[^&"]*)&amp;subId1=([^"]*)"/g)];
-        out.push({ city, id: s.id, closed: !!s.closed || !!(s.bookingUntil && s.bookingUntil < "2026-12-31"), n: links.length, sub: links[0]?.[2], address: links[0] && readHotelPage(decodeURIComponent(links[0][1]))?.address });
+        out.push({ city, id: s.id, known: !!hotelPage(city, s.venue), closed: !!s.closed || !!(s.bookingUntil && s.bookingUntil < "2026-12-31"), n: links.length, sub: links[0]?.[2], address: links[0] && readHotelPage(decodeURIComponent(links[0][1]))?.address });
       }
     console.log(JSON.stringify(out));`);
   expect(r.length).toBeGreaterThan(80);
   for (const s of r) {
-    expect(s.n, s.id).toBe(s.closed ? 0 : 1);
-    if (s.closed) continue;
+    // A theatre Show-Data Keeper adds later has no link until it is tried: that must not hold up its show data.
+    expect(s.n, s.id).toBe(s.closed || !s.known ? 0 : 1);
+    if (!s.n) continue;
     expect(s.sub).toBe(`hotelshow-${s.id}`);
     expect(s.address, s.id).toMatch(s.city === "london" ? /^[^,()·’]+, London$/ : /^[^,()·’]+, New York$/);
   }
   expect(r.filter(s => s.closed).length).toBeGreaterThan(0);
+  expect(r.filter(s => s.n).length).toBeGreaterThan(80);
 });
 
 test("on a show page the hotel link comes after the ticket buttons, says it is an affiliate link, and fits a phone", async ({ page }) => {
