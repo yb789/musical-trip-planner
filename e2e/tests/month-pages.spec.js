@@ -156,6 +156,27 @@ test.describe("month pages", () => {
     expect(r["new-york"].febOver).not.toContain("NYC Broadway Week");
   });
 
+  test("only a month that has passed moves on to this month", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { pastMonthTarget } from "./lib/site-pages.js";
+      const now = new Date("2027-02-01T00:00:00Z");
+      console.log(JSON.stringify(["january-2027", "december-2026", "february-2027", "march-2027", "january-2028", "smarch-2026", "wicked"].map(s => pastMonthTarget("london", s, now)).concat(pastMonthTarget("paris", "january-2027", now))));`);
+    expect(r).toEqual(["/london/february-2027/", "/london/february-2027/", "", "", "", "", "", ""]);
+  });
+
+  // 1 Jan 2027: pins and posts to a month's page live on after the month; they must not end at "not found".
+  for (const city of ["london", "new-york"]) {
+    test(`/${city}/ link to a past month opens this month's page and keeps its tracking`, async ({ request }) => {
+      const d = new Date(), name = i => ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"][i];
+      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1));
+      const res = await request.get(`/${city}/${name(last.getUTCMonth())}-${last.getUTCFullYear()}/?utm_source=e2e-test&x=1`, { maxRedirects: 0 });
+      expect(res.status()).toBe(302);
+      expect(res.headers().location).toBe(`/${city}/${name(d.getUTCMonth())}-${d.getUTCFullYear()}/?utm_source=e2e-test`);
+      // A month too far ahead is still "not found".
+      expect((await request.get(`/${city}/january-${d.getUTCFullYear() + 3}/`, { maxRedirects: 0 })).status()).toBe(404);
+    });
+  }
+
   // The real pages for this month and the next, whatever today's date is.
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   for (const [city, area] of [["new-york", "Broadway"], ["london", "West End"]]) for (const [when, ahead] of [["this month", 0], ["next month", 1]]) {
