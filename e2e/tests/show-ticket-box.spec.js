@@ -36,6 +36,9 @@ test.describe("show-page ticket box", () => {
       expect(shown(r.plain)).not.toMatch(/[£$]\d/);
       expect(shown(r.plain)).not.toContain("starting price");
       expect(shown(r.plain)).toContain("Each seller sets its own prices, so compare before you pay.");
+      // In bold, in the page's own text colour (Yuval, 1 Jan 2027: "I would make this bolder").
+      expect(r.plain).toContain('<p class="compare">Each seller');
+      expect(r.plain).toMatch(/\.nexttix \.compare\{[^}]*font-weight:700/);
       // Ticketmaster's own price stays, by name, on its own performance only.
       expect(shown(r.own).match(/[£$]\d+/g)).toEqual([`${sym}89`, `${sym}89`]);
       expect(shown(r.own)).toContain(`${sym}89 lowest price seen on Ticketmaster`);
