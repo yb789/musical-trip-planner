@@ -4,7 +4,9 @@ import { test, expect } from "./fixtures.js";
 const BLUE = "rgb(234, 243, 255)", WARM = "rgb(245, 241, 232)";
 const LOCAL = !!process.env.E2E_LOCAL;
 const LIVE = ["/new-york/matinees/", "/new-york/this-weekend/"]; // need the live schedule, which a local copy can't read
+const now = new Date(), MONTH = `${now.toLocaleString("en-GB", { month: "long", timeZone: "UTC" }).toLowerCase()}-${now.getUTCFullYear()}`;
 const PAGES = [
+  [`/new-york/${MONTH}/`, BLUE], [`/london/${MONTH}/`, WARM],
   ["/new-york/", BLUE], ["/new-york/wicked/", BLUE], ["/new-york/matinees/", BLUE], ["/new-york/this-weekend/", BLUE],
   ["/new-york/this-week/", BLUE], ["/new-york/shows-for-kids/", BLUE], ["/guides/broadway-theatre-trip/", BLUE],
   ["/london/", WARM], ["/london/wicked/", WARM], ["/london/this-week/", WARM], ["/guides/", WARM],

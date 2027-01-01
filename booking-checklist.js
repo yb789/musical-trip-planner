@@ -40,7 +40,7 @@
   // Where this performance can be bought. src tags the affiliate subId (planner- / book-).
   // 2026-12-01: the official site (London Box Office, Broadway.com) also goes through /go, so the click is
   // counted like the others; /go sends it on unchanged (no commission). Other addresses stay as they are.
-  function officialTracked(url,name,src){if(!/^https:\/\/([a-z0-9-]+\.)*(londonboxoffice\.co\.uk|broadway\.com)\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
+  function officialTracked(url,name,src){if(!/^https:\/\/([a-z0-9-]+\.)*(londonboxoffice\.co\.uk|broadway\.com|stay22\.com)\//i.test(url||''))return url;const sub=src+'-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);return '/go?u='+encodeURIComponent(url)+(sub!==src+'-'?'&subId1='+encodeURIComponent(sub):'')}
   // 2026-12-09: London Theatre Direct (Impact affiliate, London only) comes first when the guide has its
   // page for the show (Yuval: it pays the highest commission). It opens the show's page there; the
   // visitor picks the date. Same /go link and subId as the others.
@@ -181,6 +181,7 @@
   function renderBookList(){
     const box=document.getElementById('bookList');if(!box)return;
     const list=rows();
+    renderStayBox(box,list);
     if(!list.length){box.innerHTML='<p class="small">No performances chosen yet.</p>';return}
     const done=list.filter(r=>isBooked(r.c)).length;
     let h=`<div class="book-progress"><b>${done} of ${list.length}</b> booked${done===list.length?' — all set, enjoy the shows!':''}<span class="book-bar"><span style="width:${Math.round(100*done/list.length)}%"></span></span></div><ol class="book-rows">`;
@@ -205,6 +206,45 @@
     });
   }
   window.mhRenderBookList=renderBookList;
+
+  // ---- "Stay near your shows" (1 Jan 2027, Yuval's choice) ----
+  // Under the ticket list: pick one of the trip's own theatres and open Booking.com's search around it, with the
+  // trip's dates filled in (lib/hotels.js, through /go). No hotel names, prices or ratings. A split trip uses the
+  // dates of the part in which that theatre's first show is. No box without a night to stay or a known theatre.
+  function stayPlaces(list){
+    const out=[],seen=new Set(),today=todayISO();
+    const parts=typeof window.tripSegments==='function'?window.tripSegments():[{start:state.start,end:state.end}];
+    for(const {d,c} of list){
+      const part=parts.find(p=>d>=p.start&&d<=p.end);if(!part)continue;
+      const from=part.start<today?today:part.start,to=part.end;if(from>=to)continue;
+      let g=null;try{g=typeof guideFor==='function'?guideFor(c.name):null}catch(e){}
+      for(const v of [g&&g.venue,venueOf(c)]){
+        const url=v&&window.mhHotelPage(state.city,v,from,to);if(!url)continue;
+        if(!seen.has(url)){seen.add(url);out.push({name:String(v).replace(/\s*·\s*Off-Broadway$/,''),url,from,to})}
+        break;
+      }
+    }
+    return out;
+  }
+  function renderStayBox(after,list){
+    let box=document.getElementById('stayBox');
+    const places=stayPlaces(list);
+    if(!places.length){if(box)box.remove();return}
+    if(!box){box=document.createElement('section');box.id='stayBox';box.setAttribute('aria-labelledby','stayTitle');after.after(box)}
+    const was=box.querySelector('select')?.value;
+    const at=Math.max(0,places.findIndex(p=>p.name===was));
+    box.innerHTML=`<h3 id="stayTitle">Stay near your shows</h3><p class="stay-when"></p><div class="stay-row">${places.length>1
+      ?`<label>Near <select translate="no">${places.map((p,i)=>`<option${i===at?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`
+      :`<span class="stay-near">Near <b translate="no">${esc(places[0].name)}</b></span>`}<a target="_blank" rel="noopener nofollow sponsored">See hotels on Booking.com ↗</a></div><p class="stay-note">Opens in a new tab with your dates filled in. This is an affiliate link: we may earn a small commission if you book, at no extra cost to you.</p>`;
+    const sel=box.querySelector('select');
+    const show=()=>{
+      const p=places[sel?sel.selectedIndex:0]||places[0],nights=Math.round((Date.parse(p.to)-Date.parse(p.from))/864e5);
+      box.querySelector('.stay-when').textContent=`${shortDate(p.from)} – ${shortDate(p.to)} · ${nights} night${nights===1?'':'s'}`;
+      box.querySelector('a').href=officialTracked(p.url,p.name,'hotelplan');
+    };
+    if(sel)sel.onchange=show;
+    show();
+  }
 
   // Re-render when the confirmation dialog closes (a saved reference counts as booked).
   function watchTicketModal(){
