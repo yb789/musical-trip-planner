@@ -148,7 +148,10 @@ test("the dashboard's data script lists the sales, and leaves the list alone whe
   expect(rows.map(r => r.id)).toEqual(["2", "1"]);
   expect(rows[0]).toMatchObject({ came_from: "not known", sure: "not known" });
   expect(rows[1]).toEqual({ id: "1", date: "2026-12-18", show: "Mamma mia", seller: "SeatPlan", came_from: "Direct / app (no source)", sure: "certain",
-    button: "Christmas and New Year pages", page: "/london/boxing-day/", commission: 1.5, currency: "ILS", state: "Pending" });
+    button: "Christmas and New Year pages", page: "/london/boxing-day/", commission: 1.5, amount: 50, currency: "ILS", state: "Pending" });
+  // What the buyer paid for the tickets (1 Jan 2027): the dashboard adds it up per seller. A sale without one counts as 0.
+  expect(rows[0].amount).toBe(50);
+  expect(run("no-amount", { sales: { rows: [{ ...sale, amount: undefined }] } })[0].amount).toBe(0);
   expect(run("failed", { sales: { error: "no database" } })).toBeNull();
   expect(run("older", {})).toBeNull();
 });
