@@ -262,7 +262,7 @@ test.describe("Broadway shows added 20 Nov 2026", () => {
 
 // Show pages: a ticket entry at the top leads to the dated ticket links (most ticket clicks come from
 // show pages). Since 27 Nov 2026 (PR #110) that is the "Next performances" box: direct ticket buttons
-// for the next matinee and evening, and "Other dates ↓" to the table. The older "Tickets from £X:
+// for the next matinee and evening, and "Other dates ↓" to the table. The older "Tickets:
 // choose a date ↓" button is only shown when the box isn't (no bookable upcoming performance with a
 // start time). Nothing at the top when there are no dated ticket links.
 test.describe("show page ticket button", () => {
@@ -303,7 +303,12 @@ test.describe("show page ticket button", () => {
         }
         // A price in the box is the price of that performance, so it's in the table too.
         if (/from [£$]\d/.test(await box.textContent())) {
-          await expect(box.locator(".from").first()).toHaveText(/^Tickets from [£$]\d+(\.\d\d)?/);
+          await expect(box.locator(".from").first()).toHaveText(/^Tickets from [£$]\d+(\.\d\d)?lowest price seen on (Ticketmaster|London Box Office|Broadway\.com)$/);
+          // Only a seller with a button in the same box may have its price there (1 Jan 2027).
+          for (const slot of await box.locator(".slot").filter({ has: page.locator(".from") }).all()) {
+            const seller = (await slot.locator(".from small span").textContent()).trim();
+            await expect(slot.locator("a.btn.tix").filter({ hasText: seller })).toHaveCount(1);
+          }
           await expect(page.locator("#dates")).toContainText(/from [£$]\d/);
         }
         const other = box.getByRole("link", { name: "Other dates ↓" });
@@ -314,9 +319,7 @@ test.describe("show page ticket button", () => {
       }
       await expect(button).toHaveCount(1);
       await expect(button).toHaveAttribute("href", "#dates");
-      await expect(button).toHaveText(/^Tickets( from [£$]\d+(\.\d\d)?( on [A-Za-z. ]+)?)?: choose a\sdate\s↓$/);
-      // A price on the button must also be shown next to at least one time in the table.
-      if (/from/.test(await button.textContent())) await expect(page.locator("#dates")).toContainText(/from [£$]\d/);
+      await expect(button).toHaveText(/^Tickets: choose a\sdate\s↓$/);
       await button.click();
       await expect(page).toHaveURL(/#dates$/);
       await expect(goLinks.first()).toBeInViewport();
