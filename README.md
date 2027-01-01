@@ -26,6 +26,7 @@ change is tested end to end", are in `CLAUDE.md`.
 | `api/` | Vercel serverless functions: `schedule` (live London/Broadway timetables), `plan` + `plan-page` (shared itineraries, Neon Postgres), `pages` (show, city, matinee, guide and about pages), `og` (social images), `tm-link` (Ticketmaster affiliate links), `feedback`, `guide-check` (cron, Mondays and Thursdays). |
 | `lib/` | Shared server code: scrapers, SeatPlan matching, page renderers, plan storage. |
 | `data/shows-*.json` | The show guide: titles, venues, dates, runtime, blurbs, tags. |
+| `data/show-tastes.json` | "Help me choose": seven scores (0 to 3) for what a night at each show is like. Used by `show-taste.js` (the matching); `show-art.js` has the drawings. A show without scores is read from its tags. |
 | `static/` | Files copied to `public/` as-is (robots, sitemap, manifest, favicon). |
 | `vercel.json` | Rewrites for the pretty URLs, security headers, function settings, cron. |
 

@@ -115,8 +115,8 @@ rep('checklist seller names',
   '${s.label?esc(s.label):`' + span('${esc(s.name)}') + '`}', 2);
 
 // ---- "Help me choose" ----
-rep('helper title', '<div class="mh-show-title">', `<div class="mh-show-title"${NO}>`);
-rep('helper venue', '<div class="mh-show-venue">', `<div class="mh-show-venue"${NO}>`);
+rep('helper title', '<div class="mh-show-title">', `<div class="mh-show-title"${NO}>`, 2); // the best match and the smaller cards
+rep('helper venue', '<div class="mh-show-venue">', `<div class="mh-show-venue"${NO}>`, 2);
 // "On today" on the opening screen (4 Dec 2026): the show's name.
 rep('on today title', '<span class="mh-today-title">', `<span class="mh-today-title"${NO}>`);
 rep('helper shortlist chips',

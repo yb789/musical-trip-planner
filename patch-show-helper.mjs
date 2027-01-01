@@ -6,7 +6,9 @@ const file = 'index.html';
 let s = fs.readFileSync(file, 'utf8');
 const css = fs.readFileSync('show-helper.css', 'utf8');
 // home-sky.js: the drawn skyline at the top of the opening screen.
-const js = fs.readFileSync('home-sky.js', 'utf8') + '\n' + fs.readFileSync('show-helper.js', 'utf8');
+// show-taste.js + show-art.js: the matching and the drawings of "Help me choose" (1 Jan 2027).
+const js = ['home-sky.js', 'show-taste.js', 'show-art.js', 'show-helper.js'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+const tastes = JSON.parse(fs.readFileSync('data/show-tastes.json', 'utf8'));
 const guide = {
   london: JSON.parse(fs.readFileSync('data/shows-london.json', 'utf8')),
   broadway: JSON.parse(fs.readFileSync('data/shows-broadway.json', 'utf8'))
@@ -17,7 +19,9 @@ const slim = Object.fromEntries(Object.entries(guide).map(([city, d]) => [city, 
   shows: d.shows.map(({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, kind, offBroadway, offWestEnd, tickets, parts, partsNote, venueBox, closed, ltd }) =>
     ({ id, title, match, venue, status, dates, bookingUntil, limitedRun, vibes, audience, familiar, runtime, blurb, listen, ...(kind ? { kind } : {}), ...(offBroadway ? { offBroadway: true } : {}), ...(offWestEnd ? { offWestEnd: true } : {}), ...(tickets ? { tickets } : {}), ...(parts ? { parts, partsNote } : {}), ...(venueBox ? { venueBox } : {}), ...(closed ? { closed: true } : {}), ...(ltd ? { ltd } : {}) }))
 }]));
-const data = JSON.stringify(slim).replace(/</g, '\\u003c');
+const safe = o => JSON.stringify(o).replace(/</g, '\\u003c');
+const data = safe(slim);
+const tasteData = safe({ london: tastes.london, broadway: tastes.broadway, nouns: tastes.nouns });
 
 s = s.replace(/\s*<style id=["']show-helper-style["'][\s\S]*?<\/style>\s*/gi, '\n');
 s = s.replace(/\s*<script id=["']show-helper-flag["'][\s\S]*?<\/script>\s*/gi, '\n');
@@ -46,7 +50,7 @@ s = s.replace(/(<section class="intro panel">[\s\S]*?)(<\/section>)/, (m, a, b) 
 s = s.replace(/\s*<script id=["']show-search-script["'][^>]*><\/script>/gi, '');
 s = s.replace(/\s*<link id=["']mh-font["'][^>]*>/gi, '');
 s = s.replace('</head>', `<link id="mh-font" rel="preload" href="/fonts/fraunces-700-latin.woff2" as="font" type="font/woff2" crossorigin>\n<script id="show-search-script" defer src="/show-search.js?v=2"></script>\n<script id="show-helper-flag">window.MH_SHARED_PLAN=/[?&]plan=/.test(location.search)</script>\n<style id="show-helper-style">\n${css}\n</style>\n</head>`);
-s = s.replace('</body>', `<script id="show-helper-script">\nwindow.SHOW_GUIDE=${data};\n${js}\n</script>\n</body>`);
+s = s.replace('</body>', `<script id="show-helper-script">\nwindow.SHOW_GUIDE=${data};\nwindow.SHOW_TASTES=${tasteData};\n${js}\n</script>\n</body>`);
 
 fs.writeFileSync(file, s);
 console.log(`Show helper inlined (${guide.london.shows.length} London, ${guide.broadway.shows.length} Broadway shows).`);
