@@ -1,4 +1,4 @@
-import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, STEP_FREE_SLUG, renderStepFree, renderMonthPage, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEK_SLUG, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
+import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderNoBreak, TWO_SHOWS_SLUG, renderTwoShows, CLOSING_SOON_SLUG, renderClosingSoon, COMING_SOON_SLUG, renderComingSoon, MONDAY_SLUG, MONDAY_CITIES, nextMondays, renderMondays, SUNDAY_EVENING_SLUG, SUNDAY_EVENING_CITIES, nextSundays, renderSundayEvenings, SUNDAY_SLUG, SUNDAY_CITIES, renderSundays, KIDS_SLUG, renderKidsShows, STEP_FREE_SLUG, renderStepFree, renderMonthPage, pastMonthTarget, HOLIDAY_DAYS, holidayDate, mondayOf, renderHolidayDay, CHRISTMAS_WEEK_SLUG, christmasWeekRange, renderChristmasWeek, WEEK_SLUG, WEEKEND_SLUG, renderWeekend, MLK_CITIES, holidayWeekendKey, holidayWeekend, renderHolidayWeekend, renderShow, showPrices, todayShows, clickCounts, PRICE_SOURCE, renderCity, renderMatinees, matineeWeekOptions, renderGuide, renderGuidesIndex, renderAbout, renderPrivacy, renderTerms, notFound } from "../lib/site-pages.js";
 import { renderWeek, ticketmasterExtras } from "../lib/week-page.js";
 import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
@@ -116,6 +116,15 @@ export default async function handler(req, res) {
     // /london/january-2027/ and the like (18 Dec 2026): this month and the next two, from the guide's dates.
     else if (type === "show" && CITIES[city] && /^[a-z]+-\d{4}$/.test(slug) && (html = renderMonthPage(city, slug))) {
       cache = "public, max-age=600, s-maxage=43200, stale-while-revalidate=86400";
+    }
+    // A month that has passed: on to this month's page, with the link's own ?utm_… kept so the visit is
+    // still counted for the post it came from. Temporary (302), because where it leads changes every month.
+    else if (type === "show" && pastMonthTarget(city, slug)) {
+      const params = new URLSearchParams(Object.entries(q).filter(([k, v]) => k.startsWith("utm_") && typeof v === "string")).toString();
+      res.statusCode = 302;
+      res.setHeader("Location", pastMonthTarget(city, slug) + (params ? "?" + params : ""));
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600");
+      return res.end();
     }
     // /london/shows-for-kids/ and /new-york/shows-for-kids/ (18 Dec 2026): the guide's family shows,
     // with this week's matinees when the stored schedule can be read.
