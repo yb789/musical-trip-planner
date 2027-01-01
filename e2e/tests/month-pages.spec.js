@@ -1,4 +1,4 @@
-// Month pages (18 Dec 2026, Google push batch 2): /<city>/<month>-<year>/ for the next two months,
+// Month pages (18 Dec 2026, Google push batch 2): /<city>/<month>-<year>/ for this month and the next two,
 // e.g. /new-york/january-2027/. People search "broadway shows january 2027" and "west end shows
 // january 2027" (Phrase Scout, 15 Dec). Each page lists, from the guide's own dates, the shows that
 // close during the month, the ones that open, and everything playing all month, plus the winter
@@ -23,17 +23,26 @@ test.describe("month pages", () => {
         a: firstDate({ dates: "19 Jan – 24 Apr 2027" }), b: firstDate({ dates: "From 28 Jan 2027, booking until 17 Apr 2027" }),
         c: firstDate({ dates: "Previews from 27 Feb 2027" }), d: firstDate({ dates: "Spring 2027" }),
         e: firstDate({ dates: "18 Dec 2026 – 23 Jan 2027" }), f: firstDate({ dates: "12 Feb", bookingUntil: "2027-05-16" }),
-        dec: monthPageMonths(new Date("2026-12-18T10:00:00Z")), nov: monthPageMonths(new Date("2027-11-05T10:00:00Z"))
+        dec: monthPageMonths(new Date("2026-12-18T10:00:00Z")), nov: monthPageMonths(new Date("2027-11-05T10:00:00Z")),
+        days: ["2027-01-01T00:00:00Z", "2027-01-15T10:00:00Z", "2027-01-31T23:00:00Z", "2027-02-01T00:00:00Z"].map(d => monthPageMonths(new Date(d)).map(m => m.slug))
       }));`);
     expect([r.a, r.b, r.c, r.d, r.e, r.f]).toEqual(["2027-01-19", "2027-01-28", "2027-02-27", "", "2026-12-18", "2027-02-12"]);
-    expect(r.dec.map(m => m.slug)).toEqual(["january-2027", "february-2027"]);
-    expect(r.nov.map(m => m.slug)).toEqual(["december-2027", "january-2028"]);
+    expect(r.dec.map(m => m.slug)).toEqual(["december-2026", "january-2027", "february-2027"]);
+    expect(r.nov.map(m => m.slug)).toEqual(["november-2027", "december-2027", "january-2028"]);
+    // A month keeps its page from its first day to its last (1 Jan 2027: the January pages had gone).
+    const jan = ["january-2027", "february-2027", "march-2027"];
+    expect(r.days).toEqual([jan, jan, jan, ["february-2027", "march-2027", "april-2027"]]);
   });
 
   test("January lists closings, openings and the whole month from the guide", () => {
     test.skip(!LOCAL, CODE_ONLY);
     const r = inSite(`import { renderMonthPage, guide, firstDate, sitemapXml, renderCity } from "./lib/site-pages.js";
       const now = new Date("2026-12-18T10:00:00Z");
+      // Four made-up closings and one opening beside the guide's own: as January's shows are marked closed
+      // in the show data the real lists run empty, and that must not fail this test.
+      for (const c of ["london", "new-york"]) guide(c).push(
+        ...[1, 2, 3, 4].map(n => ({ id: "test-closing-" + n, title: "Test Closing " + n, status: "running", limitedRun: true, dates: "Closes 2" + n + " Jan 2027", bookingUntil: "2027-01-2" + n })),
+        { id: "test-opening", title: "Test Opening", status: "upcoming", limitedRun: true, dates: "20 Jan – 24 Apr 2027", bookingUntil: "2027-04-24" });
       const out = { sitemap: sitemapXml("2026-12-18"), march: renderMonthPage("london", "march-2027", { now }), bad: renderMonthPage("london", "smarch-2027", { now }) };
       for (const c of ["london", "new-york"]) {
         const live = guide(c).filter(g => !g.closed);
@@ -65,8 +74,8 @@ test.describe("month pages", () => {
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/january-2027/</loc>`);
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/february-2027/</loc>`);
     }
-    expect(r.london.opening.length + r["new-york"].opening.length).toBeGreaterThan(0);
-    // Only the next two months, and only real month names.
+    for (const c of ["london", "new-york"]) expect(r[c].opening).toContain("test-opening");
+    // Only this month and the next two, and only real month names.
     expect(r.march).toBeNull();
     expect(r.bad).toBeNull();
     expect(r.sitemap).not.toContain("/march-2027/");
@@ -99,12 +108,63 @@ test.describe("month pages", () => {
     expect(r.march).toBeNull();
   });
 
-  for (const [url, h1] of [["/new-york/january-2027/", "Broadway shows in January 2027"], ["/london/january-2027/", "West End shows in January 2027"]]) {
-    test(`${url} opens while January 2027 is one of the next two months`, async ({ page }) => {
-      test.skip(Date.now() >= Date.parse("2026-12-31T23:00:00Z"), "January 2027 is no longer one of the next two months");
-      const res = await page.goto(url);
+  // 1 Jan 2027: both January pages answered "not found" from the first day of January.
+  test("a month's page stays through the month and drops what has passed", () => {
+    test.skip(!LOCAL, CODE_ONLY);
+    const r = inSite(`import { guide, renderMonthPage, renderCity, sitemapXml } from "./lib/site-pages.js";
+      const at = d => new Date(d + "T12:00:00Z");
+      // Made-up shows, so the test does not depend on what the guide holds.
+      for (const c of ["london", "new-york"]) guide(c).splice(0, Infinity,
+        { id: "ends-early", title: "Ends Early", status: "running", limitedRun: true, dates: "Closes 3 Jan 2027", bookingUntil: "2027-01-03" },
+        { id: "ends-late", title: "Ends Late", status: "running", limitedRun: true, dates: "Closes 23 Jan 2027", bookingUntil: "2027-01-23" },
+        { id: "starts", title: "Starts", status: "running", limitedRun: true, dates: "12 Jan – 24 Apr 2027", bookingUntil: "2027-04-24" },
+        { id: "stays", title: "Stays", status: "running", dates: "Booking until 9 Jan 2028", bookingUntil: "2028-01-09" });
+      const out = {};
+      for (const c of ["london", "new-york"]) {
+        const on = d => renderMonthPage(c, "january-2027", { now: at(d) });
+        out[c] = { first: on("2027-01-01"), lastDay: on("2027-01-03"), mid: on("2027-01-15"), end: on("2027-01-31"), gone: on("2027-02-01"),
+          evening: renderMonthPage(c, "january-2027", { now: new Date("2027-01-04T01:00:00Z") }), city: renderCity(c, { now: at("2027-01-15") }),
+          febOver: renderMonthPage(c, "february-2027", { now: at("2027-02-12") }) };
+      }
+      console.log(JSON.stringify({ ...out, sitemap: sitemapXml("2027-01-01") }));`);
+    for (const c of ["london", "new-york"]) {
+      const p = r[c];
+      const section = (html, id) => (html.split(`id="${id}"`)[1] || "").split("<h2")[0];
+      for (const html of [p.first, p.lastDay]) {
+        expect(section(html, "closing")).toContain("Ends Early");
+        expect(html).toContain("the next on Sun");
+      }
+      expect(p.mid).not.toContain("Ends Early");
+      expect(section(p.mid, "closing")).toContain("Ends Late");
+      expect(section(p.mid, "opening")).toContain("Starts");
+      expect(section(p.mid, "all-month")).toContain("Stays");
+      expect(section(p.mid, "all-month")).not.toContain("Starts");
+      expect(p.end).not.toContain("Ends Late");
+      expect(p.end).toContain("Stays");
+      expect(p.gone).toBeNull();
+      expect(p.city).toContain(`href="/${c}/january-2027/"`);
+      expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/january-2027/</loc>`);
+    }
+    // 1 am in London is still the evening before in New York: a last performance there is not over yet.
+    expect(r.london.evening).not.toContain("Ends Early");
+    expect(r["new-york"].evening).toContain("Ends Early");
+    // The winter sales are written about in the right tense.
+    expect(r.london.first).toContain("starts on Tuesday 5 January 2027 at 10 am");
+    expect(r.london.mid).toContain("started on Tuesday 5 January 2027");
+    expect(r["new-york"].first).toContain("go on sale on Wednesday 6 January");
+    expect(r["new-york"].mid).toContain("went on sale on Wednesday 6 January");
+    expect(r["new-york"].febOver).not.toContain("NYC Broadway Week");
+  });
+
+  // The real pages for this month and the next, whatever today's date is.
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  for (const [city, area] of [["new-york", "Broadway"], ["london", "West End"]]) for (const [when, ahead] of [["this month", 0], ["next month", 1]]) {
+    test(`/${city}/ page for ${when} opens`, async ({ page }) => {
+      const d = new Date(), x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + ahead, 1));
+      const month = MONTHS[x.getUTCMonth()], year = x.getUTCFullYear();
+      const res = await page.goto(`/${city}/${month.toLowerCase()}-${year}/`);
       expect(res.status()).toBe(200);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${area} shows in ${month} ${year}`);
     });
   }
 });
