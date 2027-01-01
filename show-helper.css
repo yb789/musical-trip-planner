@@ -335,7 +335,7 @@ body[data-city="broadway"] .mh-overlay:is([data-screen="quiz"],[data-screen="res
 .mh-overlay .mh-option[aria-pressed="true"]{border-color:var(--accent);background:var(--mh-soft)}
 .mh-pair{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .mh-duel{position:relative;height:clamp(240px,52vh,420px);padding:0;border:0;border-radius:22px;overflow:hidden;background:#14060f;color:#fff;text-align:left;cursor:pointer;box-shadow:0 8px 20px rgba(40,20,60,.2);transition:transform .25s,opacity .25s}
-.mh-duel .mh-art{position:absolute;inset:0}
+.mh-duel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 50%}
 .mh-duel-t{position:absolute;left:0;right:0;bottom:0;padding:38px 18px 15px;background:linear-gradient(transparent,rgba(20,6,15,.92) 48%)}
 .mh-duel-t b{display:block;font:700 26px/1.1 var(--mh-serif)}
 .mh-duel-t span{display:block;margin-top:3px;font-size:15px;line-height:1.3}
@@ -376,8 +376,8 @@ body[data-city="broadway"] .mh-reasons li{color:#0b4699}body:not([data-city="bro
 .mh-helpbtn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;min-height:76px;padding:10px 16px 10px 10px;border:0;border-radius:18px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 6px 16px rgba(40,20,60,.14)}
 .mh-helpbtn:hover{box-shadow:0 0 0 2px var(--accent)}
 .mh-helpbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.mh-helpart{display:flex}.mh-helpart .mh-art{width:54px;height:58px;border-radius:12px;border:2px solid #fff;transform:rotate(-5deg)}
-.mh-helpart .mh-art+.mh-art{margin-left:-16px;transform:rotate(6deg)}
+.mh-helpart{display:flex}.mh-helpart img{display:block;object-fit:cover;width:58px;height:58px;border-radius:12px;border:2px solid #fff;transform:rotate(-5deg)}
+.mh-helpart img+img{margin-left:-16px;transform:rotate(6deg)}
 .mh-helptxt{display:flex;flex-direction:column;line-height:1.25}
 .mh-helptxt b{font:700 20px/1.2 var(--mh-serif);color:var(--accent)}
 .mh-helptxt small{font-size:13px;color:var(--muted);font-weight:600}
@@ -389,9 +389,8 @@ body[data-city="broadway"] .mh-reasons li{color:#0b4699}body:not([data-city="bro
   .mh-pair{gap:10px}
   /* Both pictures and Back fit the screen: top bar, dots, a two-line question and the Back row take about 250px. */
   .mh-duel{height:clamp(140px,calc((100vh - 262px)/2),300px);height:clamp(140px,calc((100dvh - 262px)/2),300px)}
-  /* A wide, low card: the whole drawing on the right, the words on the left. */
-  .mh-duel .mh-art{left:auto;width:auto;aspect-ratio:1}
-  .mh-duel-t{top:0;display:flex;flex-direction:column;justify-content:center;padding:14px 43% 14px 18px;background:linear-gradient(90deg,rgba(20,6,15,.86) 34%,rgba(20,6,15,.62) 54%,transparent 72%)}
+  /* A wide, low card: the words on the left, where every picture is calm and dark. */
+  .mh-duel-t{top:0;display:flex;flex-direction:column;justify-content:center;padding:14px 43% 14px 18px;background:linear-gradient(90deg,rgba(15,5,12,.82) 25%,rgba(15,5,12,.6) 50%,transparent 76%)}
   .mh-duel-t b{font-size:24px}
   .mh-duel:hover{transform:none}
   .mh-show.mh-best{grid-template-columns:minmax(0,1fr)}

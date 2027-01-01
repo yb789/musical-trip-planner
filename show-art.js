@@ -1,5 +1,5 @@
-// The pictures of "Help me choose" (1 Jan 2027, Yuval's choice A, "This or that"): our own small drawings, one
-// per show and one per answer. They are not the shows' posters, so nothing here needs a theatre's permission.
+// The pictures of the shows in "Help me choose" (1 Jan 2027, Yuval's choice A, "This or that"): our own small
+// drawings. (The questions have photo-like pictures since the same day: static/pictures/choose/.) They are not the shows' posters, so nothing here needs a theatre's permission.
 // Each is a 200 x 200 scene in flat colours. Used by show-helper.js through window.mhArt.
 (() => {
 const P = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`;
@@ -68,7 +68,6 @@ function keyFor(id, taste) {
 }
 window.mhArt = {
   has: k => !!ART[k],
-  color: k => (ART[k] || ART.marquee)[0],
   draw: k => `<svg class="mh-art" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="200" fill="${(ART[k] || ART.marquee)[0]}"/>${(ART[k] || ART.marquee)[1]}</svg>`,
   forShow: (id, taste) => window.mhArt.draw(keyFor(id, taste))
 };

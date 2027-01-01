@@ -16,6 +16,10 @@
   const TASTE = window.mhTaste, ART = window.mhArt;
   const TASTES = window.SHOW_TASTES || { london: {}, broadway: {}, nouns: {} };
   const DUELS = TASTE.DUELS;
+  // The questions' pictures: photo-like, made for us with Higgsfield (Yuval, 1 Jan 2027: "more realistic").
+  // Invented people and stages, never a real production. They load one question ahead, so a tap never waits.
+  const photo = name => `/pictures/choose/${name}.webp`;
+  const preload = d => { for (const k of ['a', 'b']) if (d) new Image().src = photo(d[k].pic); };
   const WHO = [
     // 4 Dec 2026: who is coming only decides what is suitable; taste is the questions after it.
     ['adults', 'Just adults', 'On your own, as a couple or with friends: nothing is off the table'],
@@ -507,7 +511,7 @@
         <div class="mh-tabs" role="tablist" aria-label="How do you want to start?">${tab('dates', 'By my dates', 'See what’s on each day')}${tab('show', 'By show', 'I know what I want')}</div>
         <div class="mh-panel" id="mhPanel" role="tabpanel" aria-labelledby="${hs.tab === 'dates' ? 'mhTabDates' : 'mhTabShow'}">${hs.tab === 'dates' ? datesPanel() : showPanel()}</div>
       </div>
-      <div class="mh-help"><button type="button" class="mh-helpbtn" data-act="help"><span class="mh-helpart" aria-hidden="true">${ART.draw('face')}${ART.draw('heart')}</span><span class="mh-helptxt"><small>Not sure what to see?</small><b>Help me choose</b><small>Six quick picks, one best match</small></span><span class="mh-helpgo" aria-hidden="true">→</span></button></div>
+      <div class="mh-help"><button type="button" class="mh-helpbtn" data-act="help"><span class="mh-helpart" aria-hidden="true"><img src="${photo('laugh-small')}" alt="" width="58" height="58"><img src="${photo('jaws-small')}" alt="" width="58" height="58"></span><span class="mh-helptxt"><small>Not sure what to see?</small><b>Help me choose</b><small>Six quick picks, one best match</small></span><span class="mh-helpgo" aria-hidden="true">→</span></button></div>
       ${shortN ? `<div class="mh-note mh-green mh-shortnote"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
@@ -589,13 +593,14 @@
     const steps = `<div class="mh-steps" role="progressbar" aria-label="Question" aria-valuemin="1" aria-valuemax="${STEPS}" aria-valuenow="${i + 1}" aria-valuetext="Question ${i + 1} of ${STEPS}">${Array.from({ length: STEPS }, (_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>`;
     const head = q => `<div class="mh-duel-head">${steps}<h2 id="mhTitle" class="mh-h2" tabindex="-1">${h(q)}</h2></div>`;
     const back = `<div class="mh-row"><button type="button" class="mh-btn" data-act="back">← Back</button><p class="small">${i + 1} of ${STEPS} · ${cityName(hs.city)}</p></div>`;
+    preload(DUELS[i]);
     if (!i) {
       body.innerHTML = `<div class="mh-wrap mh-duels">${head('Who’s coming?')}
         <div class="mh-options mh-who">${WHO.map(o => `<button type="button" class="mh-option" data-act="answer" data-val="${o[0]}" aria-pressed="${hs.ans.who === o[0]}"><b>${h(o[1])}</b><span>${h(o[2])}</span></button>`).join('')}</div>${back}</div>`;
       return;
     }
     const d = DUELS[i - 1], was = (hs.ans.picks || [])[i - 1];
-    const side = k => `<button type="button" class="mh-duel" style="background:${ART.color(d[k].art)}" data-act="answer" data-val="${k}" aria-pressed="${was === k}">${ART.draw(d[k].art)}<span class="mh-duel-t"><b>${h(d[k].t)}</b><span>${h(d[k].s)}</span></span></button>`;
+    const side = k => `<button type="button" class="mh-duel" data-act="answer" data-val="${k}" aria-pressed="${was === k}"><img src="${photo(d[k].pic)}" alt="" width="960" height="640"><span class="mh-duel-t"><b>${h(d[k].t)}</b><span>${h(d[k].s)}</span></span></button>`;
     body.innerHTML = `<div class="mh-wrap mh-duels">${head(d.q)}
       <div class="mh-pair">${side('a')}<span class="mh-or" aria-hidden="true">or</span>${side('b')}</div>${back}</div>`;
   }
@@ -675,7 +680,7 @@
       : '<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>'}
       ${also.length ? `<h3 class="mh-also-h">${also.every(x => x.score > 0) ? 'Also a good fit' : 'Also worth a look'}</h3><div class="mh-also-grid">${also.map(x => small(x)).join('')}</div>` : ''}
       ${top && wild ? `<h3 class="mh-also-h" id="mhWildH">Wildcard: not a musical, but a ${h(nounOf(wild.g))}</h3><div class="mh-also-grid" id="mhWild">${small(wild, `<button type="button" class="mh-btn" data-act="wild" data-id="${h(wild.g.id)}" aria-pressed="${wildOn}" aria-label="${wildOn ? 'Take' : 'Add'} ${h(wild.g.title)} ${wildOn ? 'off' : 'to'} my list">${wildOn ? 'On my list ✓' : 'Add to my list'}</button>`)}</div>` : ''}
-      <p class="small">${ticks.length ? `<span id="mhAutoKinds">From your answers, ${h(ticks.join(' and '))} will also be ticked in your planner; you can untick ${ticks.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} The pictures are our own drawings. Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
+      <p class="small">${ticks.length ? `<span id="mhAutoKinds">From your answers, ${h(ticks.join(' and '))} will also be ticked in your planner; you can untick ${ticks.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} The drawings are ours, not the shows’ posters, and the photos in the questions were made with AI: they show no real production. Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
       <div class="mh-footer"><div><b>${n === 1 ? '1 show' : `${n} shows`} on your list</b> <span class="small">· marked ♥ in the planner</span></div><button type="button" class="mh-btn primary" data-act="plan"${n ? '' : ' disabled'}>${planning ? `See ${n === 1 ? 'it' : 'them'} in the planner →` : 'Choose my dates →'}</button></div>
     </div>${curtain}`;
     const c = body.querySelector('.mh-curtain');
