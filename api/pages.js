@@ -16,7 +16,7 @@ import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 //   /new-york/monday/ /london/monday/ -> ?type=show&slug=monday (shows on the next four Mondays)
 //   /london/sunday/ -> ?type=show&slug=sunday (West End shows on the next four Sundays)
 //   /london/shows-for-kids/ /new-york/shows-for-kids/ -> ?type=show&slug=shows-for-kids (family shows)
-//   /london/january-2027/ /new-york/january-2027/ … -> ?type=show&slug=<month>-<year> (next two months)
+//   /london/january-2027/ /new-york/january-2027/ … -> ?type=show&slug=<month>-<year> (this month and the next two)
 //   /<city>/step-free-seats/ -> ?type=show&slug=step-free-seats (steps, lifts and step-free seats by theatre)
 //   /london/this-weekend/ /new-york/this-weekend/ -> ?type=show&slug=this-weekend (the coming Saturday and Sunday)
 //   /london/this-week/ /new-york/this-week/ -> ?type=show&slug=this-week (the week's timetable; &week=<Monday> for a later week)
@@ -113,7 +113,7 @@ export default async function handler(req, res) {
       html = renderNoBreak(city, { week });
       cache = week ? "public, max-age=600, s-maxage=43200, stale-while-revalidate=604800" : "public, max-age=60, s-maxage=600";
     }
-    // /london/january-2027/ and the like (18 Dec 2026): the next two months, from the guide's dates.
+    // /london/january-2027/ and the like (18 Dec 2026): this month and the next two, from the guide's dates.
     else if (type === "show" && CITIES[city] && /^[a-z]+-\d{4}$/.test(slug) && (html = renderMonthPage(city, slug))) {
       cache = "public, max-age=600, s-maxage=43200, stale-while-revalidate=86400";
     }
