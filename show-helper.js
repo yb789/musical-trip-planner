@@ -9,42 +9,24 @@
   const $id = id => document.getElementById(id);
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const QUESTIONS = [
-    { key: 'who', q: 'Who’s coming?', opts: [
-      // 4 Dec 2026: "Just me" and "The two of us" changed nothing or guessed at taste (a couple was
-      // nudged to sad shows). Who is coming now only decides what is suitable; taste is question 2.
-      ['adults', 'Just adults', 'On your own, as a couple or with friends: nothing is off the table'],
-      ['teens', 'With teenagers', 'Ages 12 and up: no adults-only shows'],
-      ['family', 'With children', 'Needs to work for under-12s'],
-      ['group', 'A group celebration', 'A birthday or a big night out: something fun to share']] },
-    // multi: up to two answers (3 Dec 2026). One mood alone left most shows level on points.
-    { key: 'vibe', q: 'What kind of night out?', multi: 2, opts: [
-      ['spectacle', 'Big spectacle', 'Huge sets, effects and wow moments'],
-      ['feelgood', 'Feel-good songs you know', 'Sing along, leave smiling'],
-      ['emotional', 'A moving story', 'A score and story that stay with you'],
-      // 4 Dec 2026: "Funny and irreverent" (tag edgy) held both comedies and dark shows such as
-      // Cabaret and The Lost Boys. Two moods now: comedy and dark.
-      ['comedy', 'Laugh-out-loud comedy', 'Silly, sharp or cheeky'],
-      ['dark', 'Dark and gripping', 'Thrillers, villains and stories with bite']] },
-    // The guide's `familiar` flag says how famous a show is, not how new: the choices say so now.
-    { key: 'known', q: 'Famous titles, or hidden gems?', opts: [
-      ['classic', 'Famous titles', 'The big names most people have heard of'],
-      ['new', 'Hidden gems', 'Lesser-known shows, many of them newer'],
-      ['either', 'Surprise me', 'A mix of both']] }
-    // 14 Dec 2026: the fourth question ("How many shows are you planning to see?") is gone. It only set
-    // the length of the list, and the daily email showed visitors leaving before the end. The shortlist
-    // now shows the best matches (up to SHOW_FIRST) with a button for the rest.
-  ];
-  const SHOW_FIRST = 6, SHOW_MAX = 12, AT_LEAST = 3;
-  const VIBE_WHY = { spectacle: 'big spectacle', feelgood: 'feel-good', emotional: 'a moving story', comedy: 'a comedy', dark: 'dark and gripping' };
-  const VIBE_PILL = { spectacle: 'Spectacle', feelgood: 'Feel-good', emotional: 'Moving', comedy: 'Comedy', dark: 'Dark' };
+  // "This or that" (1 Jan 2027, Yuval chose it from three mock-ups: "better results and a more fun experience"):
+  // who is coming, then five picks between two pictures, then a curtain opens on one best match with two more
+  // and a wildcard. The matching is in show-taste.js, the pictures in show-art.js. Before this it was three
+  // lists of answers (who, mood, famous or not).
+  const TASTE = window.mhTaste, ART = window.mhArt;
+  const TASTES = window.SHOW_TASTES || { london: {}, broadway: {}, nouns: {} };
+  const DUELS = TASTE.DUELS;
+  const WHO = [
+    // 4 Dec 2026: who is coming only decides what is suitable; taste is the questions after it.
+    ['adults', 'Just adults', 'On your own, as a couple or with friends: nothing is off the table'],
+    ['teens', 'With teenagers', 'Ages 12 and up: no adults-only shows'],
+    ['family', 'With children', 'Needs to work for under-12s']];
+  const STEPS = 1 + DUELS.length;
+  const MATCHES = 3;          // the best match and two more
+  const CLOSING_DAYS = 14;    // without trip dates, a show that closes sooner than this is not suggested
   const AUD_PILL = { family: 'Family-friendly', teens: 'Teens and up', adults: 'Adults' };
-  const WHO_LBL = { adults: 'just adults', teens: 'with teenagers', family: 'with children', group: 'a group celebration' };
-  const KNOWN_LBL = { classic: 'famous titles', new: 'hidden gems', either: 'famous or not' };
-  const VIBES = Object.keys(VIBE_WHY);
-  // The moods chosen in the quiz, as a list (older visits saved a single one).
-  // An answer saved before 4 Dec 2026 may say 'edgy' (now 'comedy').
-  const vibesOf = a => (Array.isArray(a.vibe) ? a.vibe : a.vibe ? [a.vibe] : []).map(v => v === 'edgy' ? 'comedy' : v).filter((v, i, l) => VIBES.includes(v) && l.indexOf(v) === i).slice(0, 2);
+  const WHO_LBL = { adults: 'just adults', teens: 'with teenagers', family: 'with children' };
+  const answered = a => !!(a && WHO_LBL[a.who] && TASTE.complete(a.picks));
   // Steps are counted without anything personal (static/events.js); see lib/events.js for the names.
   const track = (ev, extra) => { try { window.mtpTrack && window.mtpTrack(ev, { city: hs.city, ...(extra || {}) }); } catch {} };
 
@@ -58,20 +40,22 @@
   // with either its own kind's box or this one.
   const KINDS = [['musical', 'Musicals'], ['offbroadway', 'Off-Broadway', 'broadway'], ['play', 'Plays'], ['spectacular', 'Spectaculars & concerts'], ['family', 'Family shows'], ['radiocity', 'Radio City Music Hall', 'broadway']];
   const kindsFor = city => KINDS.filter(k => !k[2] || k[2] === city);
-  // Show types the quiz answers point to (Yuval, 4 Dec 2026: he chose "Big spectacle" and found
+  // Show types the quiz answers point to (Yuval, 4 Dec 2026: he chose "Big spectacle" (now "Jaws drop") and found
   // Spectaculars unticked in the planner). Going on to the planner ticks them; Musicals stay on,
   // and a box the visitor ticked themselves is never unticked here.
-  const kindsFromAnswers = a => [...(vibesOf(a).includes('spectacle') ? ['spectacular'] : []), ...(a.who === 'family' ? ['family'] : [])];
-  const hs = { city: 'london', step: 0, ans: {}, short: { london: [], broadway: [] }, hearts: new Set(), screen: '', kinds: ['musical'], seed: 0 };
+  const kindsFromAnswers = a => [...(a.picks && a.picks[0] === 'a' ? ['spectacular'] : []), ...(a.who === 'family' ? ['family'] : [])];
+  const hs = { city: 'london', step: 0, ans: {}, short: { london: [], broadway: [] }, out: [], wild: '', screen: '', kinds: ['musical'], seed: 0 };
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (CITIES.includes(x.city)) hs.city = x.city;
     else if (typeof state !== 'undefined' && CITIES.includes(state.city)) hs.city = state.city;
     if (x.ans && typeof x.ans === 'object') hs.ans = x.ans;
-    const v = vibesOf(hs.ans);
-    if (v.length) hs.ans.vibe = v; else delete hs.ans.vibe;
-    // 'Just me' and 'The two of us' (before 4 Dec 2026) are both 'Just adults' now.
-    if (hs.ans.who === 'solo' || hs.ans.who === 'couple') hs.ans.who = 'adults';
+    // 'Just me', 'The two of us' and 'A group celebration' (earlier choices) are 'Just adults' now. The other
+    // old answers (mood, famous or not) don't say what the new questions ask, so those are asked afresh.
+    if (['solo', 'couple', 'group'].includes(hs.ans.who)) hs.ans.who = 'adults';
+    hs.ans = { ...(WHO_LBL[hs.ans.who] ? { who: hs.ans.who } : {}), ...(Array.isArray(hs.ans.picks) ? { picks: hs.ans.picks.slice(0, DUELS.length) } : {}) };
+    if (Array.isArray(x.out)) hs.out = x.out.filter(v => typeof v === 'string');
+    if (typeof x.wild === 'string') hs.wild = x.wild;
     if (Number.isInteger(x.seed) && x.seed > 0) hs.seed = x.seed;
     for (const c of CITIES) if (Array.isArray(x.short?.[c])) hs.short[c] = x.short[c].filter(v => typeof v === 'string');
     if (Array.isArray(x.kinds)) hs.kinds = ['musical', ...x.kinds.filter(k => k !== 'musical' && KINDS.some(([id]) => id === k))];
@@ -80,7 +64,7 @@
   const newSeed = () => 1 + Math.floor(Math.random() * 2147483646);
   if (!hs.seed) hs.seed = newSeed();
   function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify({ city: hs.city, ans: hs.ans, short: hs.short, kinds: hs.kinds, seed: hs.seed })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ city: hs.city, ans: hs.ans, short: hs.short, kinds: hs.kinds, seed: hs.seed, out: hs.out, wild: hs.wild })); } catch {}
   }
 
   // ---------- matching live show names to guide entries ----------
@@ -160,16 +144,21 @@
   }
   const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-  // The quiz recommends musicals only (plays and spectaculars are opt-in extras in the planner).
+  // The matches are musicals only (plays and spectaculars are opt-in extras in the planner); one other show
+  // can be the wildcard, and it is always named as what it is.
   const isMusical = g => !g.kind || g.kind === 'musical';
   // Off-Broadway musicals are in the planner only when that box is ticked, so the quiz leaves them
   // out otherwise: a suggested show must not be missing from the planner.
   const kindOk = (city, g) => isMusical(g) && !(city === 'broadway' && g.offBroadway && !hs.kinds.includes('offbroadway'));
-  function candidates(city) {
+  const tasteRow = (city, g) => (TASTES[city] || {})[g.id];
+  const wildOk = (city, g) => !isMusical(g) && !!tasteRow(city, g);
+  // With trip dates: what plays on them. Without: what is running and not about to close (the visitor is
+  // still planning, and until 1 Jan 2027 shows closing within days came first).
+  function candidates(city, ok) {
     const live = liveKeys(city);
-    if (live) return { list: guide(city).filter(g => kindOk(city, g) && live.has(g.id)), live: true };
-    const t = todayISO();
-    return { list: guide(city).filter(g => kindOk(city, g) && !g.closed && g.status !== 'upcoming' && !(g.bookingUntil && g.bookingUntil < t)), live: false };
+    if (live) return { list: guide(city).filter(g => ok(city, g) && live.has(g.id)), live: true };
+    const until = addDays(todayISO(), CLOSING_DAYS);
+    return { list: guide(city).filter(g => ok(city, g) && !g.closed && g.status !== 'upcoming' && !(g.bookingUntil && g.bookingUntil < until)), live: false };
   }
 
   // A number from the browser's seed and a show's id: the same order on every redraw, a different
@@ -181,72 +170,22 @@
     x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995);
     return (x ^ (x >>> 15)) >>> 0;
   }
-  // A limited run that ends within eight weeks: the last chance to see it.
-  function endsSoon(g) {
-    if (!g.limitedRun || !g.bookingUntil) return '';
-    const t = todayISO();
-    const d = new Date(); d.setDate(d.getDate() + 56);
-    const lim = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return g.bookingUntil >= t && g.bookingUntil <= lim ? g.bookingUntil : '';
+  // Every suitable show, best first (show-taste.js). Shows level on points: the famous one, then this browser's
+  // own order. "Another one" puts a show in hs.out.
+  function order(city, ok) {
+    const a = hs.ans, p = TASTE.wishes(a.picks);
+    const { list, live } = candidates(city, ok);
+    const items = list.filter(g => TASTE.suits(g, a.who)).map(g => {
+      const t = TASTE.taste(g, tasteRow(city, g));
+      return { g, t, score: TASTE.score(t, p), why: TASTE.why(t, p), n: mix(hs.seed, g.id) };
+    }).sort((x, y) => y.score - x.score || y.t.famous - x.t.famous || x.n - y.n);
+    return { items, live };
   }
-
-  // Points per show from the answers (rewritten 14 Dec 2026, Yuval: the suggestions were "not always
-  // logical"). What changed:
-  // - The moods decide first. A show that has none of the chosen moods is never listed as a match; it can
-  //   only fill a short list, under its own heading ("Close, but not an exact match").
-  // - With two moods, the list takes turns between them, so "dark + comedy" no longer gives five comedies.
-  // - Adults-only shows are left out for children and teenagers (not just pushed down). With children, a
-  //   show pitched at teens and up is not a match either; it can only fill a short list.
-  // - Famous or hidden gem only orders shows within the same mood match.
-  // Shows level on points: a limited run about to end comes first, the rest in this browser's own order.
   function rank(city) {
-    const a = hs.ans;
-    const moods = vibesOf(a);
-    const { list, live } = candidates(city);
-    const young = a.who === 'family' || a.who === 'teens';
-    const scored = list.filter(g => !(young && g.audience === 'adults')).map(g => {
-      let score = 0; const fit = [], miss = [];
-      const gv = g.vibes || [];
-      const hits = moods.filter(v => gv.includes(v));
-      const other = gv.filter(v => !moods.includes(v)).map(v => VIBE_WHY[v])[0];
-      for (const v of moods) {
-        if (gv.includes(v)) fit.push(VIBE_WHY[v]);
-        else if (moods.length === 1 || !hits.length) miss.push(`not ${VIBE_WHY[v]}${other ? ` (more ${other})` : ''}`);
-      }
-      score += hits.length * 10;
-      if (a.who === 'family') {
-        if (g.audience === 'family') { score += 4; fit.push('good for families'); }
-        else { score -= 4; miss.push('better for ages 12 and up'); }
-      }
-      if (a.who === 'teens' && g.audience === 'teens') { score += 1; fit.push('pitched at teens and up'); }
-      if (a.who === 'group' && gv.some(v => v === 'feelgood' || v === 'comedy' || v === 'spectacle')) { score += 1; fit.push('fun to share'); }
-      if (a.known === 'classic') { if (g.familiar) { score += 3; fit.push('a famous title'); } else miss.push('less well known'); }
-      if (a.known === 'new') { if (!g.familiar) { score += 3; fit.push('a hidden gem'); } else miss.push('a famous title, not a hidden gem'); }
-      return { g, score, hits, fit, miss, soon: endsSoon(g), order: mix(hs.seed, g.id) };
-    });
-    scored.sort((x, y) => y.score - x.score || (x.soon || '9').localeCompare(y.soon || '9') || x.order - y.order || x.g.title.localeCompare(y.g.title));
-    // A match has one of the moods and, for a family, suits children. The rest can only fill a short list.
-    const isMatch = x => x.hits.length > 0 && !(a.who === 'family' && x.g.audience !== 'family');
-    const matches = scored.filter(isMatch);
-    // Two moods: shows with both first, then one from each mood in turn (each in points order).
-    let ordered = matches;
-    if (moods.length === 2) {
-      const both = matches.filter(x => x.hits.length === 2);
-      const lanes = moods.map(m => matches.filter(x => x.hits.length === 1 && x.hits[0] === m));
-      ordered = [...both];
-      while (lanes[0].length || lanes[1].length) for (const l of lanes) if (l.length) ordered.push(l.shift());
-    }
-    const close = scored.filter(x => !isMatch(x)).slice(0, Math.max(0, AT_LEAST - ordered.length));
-    for (const x of close) x.close = true;
-    const limit = hs.more ? SHOW_MAX : SHOW_FIRST;
-    return { items: [...ordered.slice(0, limit), ...close], more: Math.max(0, Math.min(SHOW_MAX, ordered.length) - limit), exact: ordered.length, live, total: list.length };
-  }
-  // One line per show: everything matched, or what matched and what did not.
-  function whyLine(x, city) {
-    if (!x.fit.length && !x.miss.length) return `one of the musicals playing in ${cityName(city)}`;
-    if (!x.miss.length) return `matches all your answers: ${x.fit.join(', ')}`;
-    if (!x.fit.length) return `${x.miss.join(', ')}`.replace(/^./, c => c.toUpperCase());
-    return `${x.fit.join(', ')}. But ${x.miss.join(', ')}`;
+    const { items, live } = order(city, kindOk);
+    const left = items.filter(x => !hs.out.includes(x.g.id));
+    const wild = order(city, wildOk).items.find(x => !hs.out.includes(x.g.id)) || null;
+    return { items: left.slice(0, MATCHES), all: items, wild, live };
   }
 
   // ---------- overlay ----------
@@ -568,7 +507,7 @@
         <div class="mh-tabs" role="tablist" aria-label="How do you want to start?">${tab('dates', 'By my dates', 'See what’s on each day')}${tab('show', 'By show', 'I know what I want')}</div>
         <div class="mh-panel" id="mhPanel" role="tabpanel" aria-labelledby="${hs.tab === 'dates' ? 'mhTabDates' : 'mhTabShow'}">${hs.tab === 'dates' ? datesPanel() : showPanel()}</div>
       </div>
-      <p class="mh-help">Not sure what to see? <button type="button" class="mh-linkbtn" data-act="help">Help me choose</button> <span>(3 quick questions)</span></p>
+      <div class="mh-help"><button type="button" class="mh-helpbtn" data-act="help"><span class="mh-helpart" aria-hidden="true">${ART.draw('face')}${ART.draw('heart')}</span><span class="mh-helptxt"><small>Not sure what to see?</small><b>Help me choose</b><small>Six quick picks, one best match</small></span><span class="mh-helpgo" aria-hidden="true">→</span></button></div>
       ${shortN ? `<div class="mh-note mh-green mh-shortnote"><div>You have a shortlist of <b>${shortN} ${cityName(hs.city)} show${shortN === 1 ? '' : 's'}</b> from the helper.</div><button type="button" class="mh-btn" data-act="showresults">See my shortlist</button></div>` : ''}
       <section class="mh-today" id="mhToday" aria-label="On today" hidden></section>
       <h2 class="mh-q" id="mhKindsQ">What would you like to see?</h2>
@@ -646,18 +585,19 @@
   }
 
   function renderQuiz() {
-    const q = QUESTIONS[hs.step];
-    const picked = q.multi ? vibesOf(hs.ans) : [hs.ans[q.key]];
-    const pct = Math.round(((hs.step + 1) / QUESTIONS.length) * 100);
-    const last = hs.step === QUESTIONS.length - 1;
-    const hint = last ? 'Tap an answer to see your shows' : 'Tap an answer to go to the next question';
-    body.innerHTML = `<div class="mh-wrap mh-narrow">
-      <div class="mh-progress"><div class="mh-progress-row"><span>Question ${hs.step + 1} of ${QUESTIONS.length}</span><span>${cityName(hs.city)}</span></div><div class="mh-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div></div>
-      <div><h2 id="mhTitle" class="mh-h2" tabindex="-1">${h(q.q)}</h2>${q.multi ? '<p class="mh-sub">Pick one or two. A second pick moves on by itself.</p>' : ''}</div>
-      <div class="mh-options">${q.opts.map(o => `<button type="button" class="mh-option" data-act="answer" data-val="${o[0]}" aria-pressed="${picked.includes(o[0])}"><b>${h(o[1])}</b><span>${h(o[2])}</span></button>`).join('')}</div>
-      ${q.multi ? `<div class="mh-next-bar${picked.length ? ' ready' : ''}"><button type="button" class="mh-btn primary mh-next" data-act="next"${picked.length ? '' : ' disabled'}>Next →</button><span class="small" aria-live="polite">${picked.length ? `${h(picked.map(v => VIBE_PILL[v]).join(' + '))} chosen` : 'Tap one or two moods'}</span></div>` : ''}
-      <div class="mh-row"><button type="button" class="mh-btn" data-act="back">← Back</button>${q.multi ? '' : `<p class="small">${hint}</p>`}</div>
-    </div>`;
+    const i = hs.step;
+    const steps = `<div class="mh-steps" role="progressbar" aria-label="Question" aria-valuemin="1" aria-valuemax="${STEPS}" aria-valuenow="${i + 1}" aria-valuetext="Question ${i + 1} of ${STEPS}">${Array.from({ length: STEPS }, (_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>`;
+    const head = q => `<div class="mh-duel-head">${steps}<h2 id="mhTitle" class="mh-h2" tabindex="-1">${h(q)}</h2></div>`;
+    const back = `<div class="mh-row"><button type="button" class="mh-btn" data-act="back">← Back</button><p class="small">${i + 1} of ${STEPS} · ${cityName(hs.city)}</p></div>`;
+    if (!i) {
+      body.innerHTML = `<div class="mh-wrap mh-duels">${head('Who’s coming?')}
+        <div class="mh-options mh-who">${WHO.map(o => `<button type="button" class="mh-option" data-act="answer" data-val="${o[0]}" aria-pressed="${hs.ans.who === o[0]}"><b>${h(o[1])}</b><span>${h(o[2])}</span></button>`).join('')}</div>${back}</div>`;
+      return;
+    }
+    const d = DUELS[i - 1], was = (hs.ans.picks || [])[i - 1];
+    const side = k => `<button type="button" class="mh-duel" style="background:${ART.color(d[k].art)}" data-act="answer" data-val="${k}" aria-pressed="${was === k}">${ART.draw(d[k].art)}<span class="mh-duel-t"><b>${h(d[k].t)}</b><span>${h(d[k].s)}</span></span></button>`;
+    body.innerHTML = `<div class="mh-wrap mh-duels">${head(d.q)}
+      <div class="mh-pair">${side('a')}<span class="mh-or" aria-hidden="true">or</span>${side('b')}</div>${back}</div>`;
   }
 
   // ---------- the way to the tickets, on each suggested show (3 Dec 2026) ----------
@@ -705,33 +645,41 @@
   }
   const showPage = (city, g) => `/${city === 'broadway' ? 'new-york' : 'london'}/${encodeURIComponent(g.id)}/`;
 
+  const nounOf = g => (TASTES.nouns || {})[g.id] || (g.kind === 'family' ? 'family show' : g.kind === 'concert' ? 'concert' : g.kind === 'spectacular' ? 'big show' : 'play');
+  const wildBox = g => KINDS.find(([id]) => id === boxOf(g.kind));
+  const reasons = x => x.why.length ? `<ul class="mh-reasons">${x.why.map(w => `<li>${h(w)}</li>`).join('')}</ul>` : '';
+  const ticketsLink = g => `<a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a>`;
+  const another = g => `<button type="button" class="mh-btn mh-another" data-act="another" data-id="${h(g.id)}" aria-label="Another one instead of ${h(g.title)}">Another one</button>`;
   function renderResults() {
-    const { items, live, more, exact } = rank(hs.city);
-    const basis = [WHO_LBL[hs.ans.who], vibesOf(hs.ans).map(v => VIBE_WHY[v]).join(' + '), KNOWN_LBL[hs.ans.known]].filter(Boolean).join(' · ');
+    const { items, wild, live, all } = rank(hs.city);
     const planning = (() => { try { return !!(state.start && state.end); } catch { return false; } })();
-    const hearted = items.filter(x => hs.hearts.has(x.g.id)).length;
-    const planN = hearted || items.length;
-    const autoKinds = kindsFromAnswers(hs.ans).filter(k => !hs.kinds.includes(k)).map(k => KINDS.find(([id]) => id === k)[1]);
-    const scope = live ? `Only shows playing between ${h(fmtDate(state.start))} and ${h(fmtDate(state.end))} are included.` : 'Pick your dates next and the planner will show which days each one is playing.';
-    body.innerHTML = `<div class="mh-wrap">
-      <div class="mh-row"><div><h2 id="mhTitle" class="mh-h2" tabindex="-1">Your shortlist for ${cityName(hs.city)}</h2><p class="mh-sub">Based on: ${h(basis)}. Tap <b>Keep</b> on the ones you like, or carry on with all of them.</p></div><button type="button" class="mh-btn" data-act="retake">Change answers</button></div>
-      ${items.length && !exact ? `<div class="mh-note mh-close-note" id="mhNoExact"><div><b>No musical ${live ? 'on your dates ' : ''}matches all of that.</b> Here are the closest ones. Try another mood with <b>Change answers</b>.</div></div>` : ''}
-      ${items.length ? `<div class="mh-grid">${items.map((x, i) => {
-        const g = x.g;
-        const head = x.close && exact && !items[i - 1]?.close ? `<h3 class="mh-close-h">Close, but not an exact match</h3>` : '';
-        const on = hs.hearts.has(g.id);
-        const pills = [AUD_PILL[g.audience], ...(g.vibes || []).map(v => VIBE_PILL[v]), g.runtime].filter(Boolean);
-        const meta = g.limitedRun && g.dates ? `<div class="mh-meta">Limited run · ${h(g.dates)}</div>` : '';
-        return `${head}<article class="mh-show${on ? ' on' : ''}${x.close ? ' mh-close' : ''}"><div class="mh-show-head"><div><div class="mh-show-title">${h(g.title)}</div><div class="mh-show-venue">${h(g.venue)}</div></div><button type="button" class="mh-heart" data-act="heart" data-id="${h(g.id)}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Keep'} ${h(g.title)} ${on ? 'from' : 'on'} your shortlist">${heart(on)}<span>${on ? 'Keeping' : 'Keep'}</span></button></div>
-          <div class="mh-pills">${pills.map(p => `<span class="pill">${h(p)}</span>`).join('')}</div>
-          <p class="mh-blurb">${h(g.blurb)}</p>
-          <div class="mh-why"><b>Why it fits:</b> ${h(whyLine(x, hs.city))}.</div>${meta}
-          <div class="mh-tix-row"><a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
-          <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(g.listen || g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></article>`;
-      }).join('')}</div>${more ? `<p class="mh-more-row"><button type="button" class="mh-btn" data-act="more">Show ${more} more ${more === 1 ? 'match' : 'matches'}</button></p>` : ''}` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
-      <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${autoKinds.length ? `<span id="mhAutoKinds">From your answers, ${h(autoKinds.join(' and '))} will also be ticked in your planner; you can untick ${autoKinds.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
-      <div class="mh-footer"><div><b>${hearted ? `Keeping ${hearted} of ${items.length}` : 'None picked yet'}</b> <span class="small">${hearted ? '· only these are marked ♥ in the planner' : `· all ${items.length} will be marked ♥ in the planner`}</span></div><button type="button" class="mh-btn primary" data-act="plan"${items.length ? '' : ' disabled'}>${planning ? `See ${planN === 1 ? 'it' : 'them'} in the planner →` : 'Choose my dates →'}</button></div>
-    </div>`;
+    const wildOn = !!(wild && hs.wild === wild.g.id);
+    const ticks = [...new Set([...kindsFromAnswers(hs.ans), ...(wildOn ? [wildBox(wild.g)?.[0]] : [])])].filter(k => k && !hs.kinds.includes(k)).map(k => KINDS.find(([id]) => id === k)[1]);
+    const scope = live ? `Only shows playing between ${h(fmtDate(state.start))} and ${h(fmtDate(state.end))} are suggested.` : 'Shows about to close are left out. Pick your dates next and the planner shows which days each one is playing.';
+    const limited = g => g.limitedRun && g.dates ? `<div class="mh-meta">Limited run · ${h(g.dates)}</div>` : '';
+    const facts = g => [g.venue, g.runtime].filter(Boolean).map(h).join(' · ');
+    const small = (x, extra = '') => `<article class="mh-show mh-also">${ART.forShow(x.g.id, x.t)}<div class="mh-also-in"><div class="mh-show-title">${h(x.g.title)}</div><div class="mh-show-venue">${facts(x.g)}</div><p class="mh-blurb">${h(x.g.blurb)}</p>${reasons(x)}${limited(x.g)}<div class="mh-acts">${ticketsLink(x.g)}${extra}${another(x.g)}</div></div></article>`;
+    const [top, ...also] = items;
+    const good = top && top.score > 0;
+    const n = items.length + (wildOn ? 1 : 0);
+    const curtain = hs.curtain && top ? '<div class="mh-curtain" aria-hidden="true"><i></i><i></i><b>Curtain up…</b></div>' : '';
+    hs.curtain = false;
+    body.innerHTML = `<div class="mh-wrap mh-result">
+      <div class="mh-row"><div><h2 id="mhTitle" class="mh-h2" tabindex="-1">${top ? `${good ? 'Your best match' : 'The closest match'} in ${cityName(hs.city)}` : `No match left in ${cityName(hs.city)}`}</h2></div><button type="button" class="mh-btn" data-act="retake">Change answers</button></div>
+      ${top ? `<article class="mh-show mh-best"><div class="mh-best-art">${ART.forShow(top.g.id, top.t)}</div><div class="mh-best-in">
+          <div class="mh-show-title">${h(top.g.title)}</div><div class="mh-show-venue">${facts(top.g)}</div>${reasons(top)}
+          <p class="mh-blurb">${h(top.g.blurb)}</p><div class="mh-meta">${h(AUD_PILL[top.g.audience] || '')}${top.g.limitedRun && top.g.dates ? ` · Limited run · ${h(top.g.dates)}` : ''}</div>
+          <div class="mh-acts">${ticketsLink(top.g)}${another(top.g)}</div>
+          <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(top.g.listen || top.g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></div></article>`
+    : all.length ? '<div class="mh-empty"><p>You have turned down every show that suits your answers.</p><button type="button" class="mh-btn primary" data-act="bring-back">Bring them back</button></div>'
+      : '<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>'}
+      ${also.length ? `<h3 class="mh-also-h">${also.every(x => x.score > 0) ? 'Also a good fit' : 'Also worth a look'}</h3><div class="mh-also-grid">${also.map(x => small(x)).join('')}</div>` : ''}
+      ${top && wild ? `<h3 class="mh-also-h" id="mhWildH">Wildcard: not a musical, but a ${h(nounOf(wild.g))}</h3><div class="mh-also-grid" id="mhWild">${small(wild, `<button type="button" class="mh-btn" data-act="wild" data-id="${h(wild.g.id)}" aria-pressed="${wildOn}" aria-label="${wildOn ? 'Take' : 'Add'} ${h(wild.g.title)} ${wildOn ? 'off' : 'to'} my list">${wildOn ? 'On my list ✓' : 'Add to my list'}</button>`)}</div>` : ''}
+      <p class="small">${ticks.length ? `<span id="mhAutoKinds">From your answers, ${h(ticks.join(' and '))} will also be ticked in your planner; you can untick ${ticks.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} The pictures are our own drawings. Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
+      <div class="mh-footer"><div><b>${n === 1 ? '1 show' : `${n} shows`} on your list</b> <span class="small">· marked ♥ in the planner</span></div><button type="button" class="mh-btn primary" data-act="plan"${n ? '' : ' disabled'}>${planning ? `See ${n === 1 ? 'it' : 'them'} in the planner →` : 'Choose my dates →'}</button></div>
+    </div>${curtain}`;
+    const c = body.querySelector('.mh-curtain');
+    if (c) { requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('open'))); setTimeout(() => c.remove(), 2200); }
   }
 
   function show(screen) {
@@ -798,7 +746,7 @@
     try { if (typeof clearAllSelections === 'function') clearAllSelections(); } catch {}
     try { if (typeof window.mhForgetTrip === 'function') window.mhForgetTrip(); } catch {}
     try { localStorage.removeItem('musicalPlannerTrip'); sessionStorage.removeItem('mtpGiftMode'); } catch {}
-    hs.short = { london: [], broadway: [] }; hs.hearts = new Set(); hs.seed = newSeed(); persist();
+    hs.short = { london: [], broadway: [] }; hs.out = []; hs.wild = ''; hs.seed = newSeed(); persist();
     hs.pick = { start: '', end: '' }; hs.show = null; hs.range = 'next'; hs.tab = 'dates'; hs.cardPicking = false;
     hs.month = todayISO().slice(0, 7);
     document.querySelectorAll('.overlay:not(.hidden)').forEach(o => { if (o !== overlay) o.classList.add('hidden'); });
@@ -822,10 +770,16 @@
   })();
 
   // ---------- events ----------
-  let advanceTimer = null;
+  let advanceTimer = null, answering = false;
   function advance() {
-    if (hs.step < QUESTIONS.length - 1) { hs.step++; track(`helper_q${hs.step + 1}`); renderQuiz(); focusTitle(); }
-    else { hs.hearts = new Set(hs.short[hs.city]); hs.more = false; track('helper_results'); location.hash = '#/helper/results'; }
+    if (hs.step < STEPS - 1) { hs.step++; track(`helper_q${hs.step + 1}`); renderQuiz(); focusTitle(); }
+    // A browser with half-saved answers can reach the end with one missing: ask that one.
+    else if (!answered(hs.ans)) { hs.step = hs.ans.who ? 1 + DUELS.findIndex((_, i) => !(hs.ans.picks || [])[i]) : 0; renderQuiz(); focusTitle(); }
+    else {
+      hs.curtain = true; track('helper_results');
+      // Someone who opened the matches' own address with old answers was asked afresh there: same address.
+      if (location.hash === '#/helper/results') route(); else location.hash = '#/helper/results';
+    }
   }
   overlay.addEventListener('click', e => {
     const tix = e.target.closest('a[data-tix]');
@@ -916,49 +870,45 @@
     else if (act === 'resume-new') { renderResume(true); overlay.querySelector('[data-act="resume-new-yes"]')?.focus(); }
     else if (act === 'resume-new-no') { renderResume(false); overlay.querySelector('[data-act="resume-go"]')?.focus(); }
     else if (act === 'resume-new-yes') startOver();
-    else if (act === 'showresults') { hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; }
+    else if (act === 'showresults') { hs.step = 0; location.hash = answered(hs.ans) ? '#/helper/results' : '#/helper'; }
     else if (act === 'answer') {
-      const q = QUESTIONS[hs.step];
-      if (q.multi) {
-        // Tap to switch a mood on or off; a third choice replaces the earliest one. Next moves on.
-        // 14 Dec 2026: on a phone the Next button was below the screen, and the first question moves on
-        // with a tap, so a tap here seemed to do nothing. Now Next stays in view, and a second mood moves on.
-        let v = vibesOf(hs.ans);
-        const adding = !v.includes(b.dataset.val);
-        v = adding ? [...v, b.dataset.val].slice(-q.multi) : v.filter(x => x !== b.dataset.val);
-        if (v.length) hs.ans[q.key] = v; else delete hs.ans[q.key];
-        persist();
-        renderQuiz();
-        overlay.querySelector(`.mh-option[data-val="${b.dataset.val}"]`)?.focus();
-        clearTimeout(advanceTimer);
-        if (adding && v.length === q.multi) advanceTimer = setTimeout(advance, 450);
-        return;
-      }
-      hs.ans[q.key] = b.dataset.val;
+      // One answer at a time: a second tap while the picked side is showing changes nothing.
+      if (answering) return;
+      answering = true;
+      hs.out = []; hs.wild = '';
+      if (!hs.step) hs.ans.who = b.dataset.val;
+      else { const p = [...(hs.ans.picks || [])]; p[hs.step - 1] = b.dataset.val; hs.ans.picks = p; }
       persist();
-      overlay.querySelectorAll('.mh-option').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-      clearTimeout(advanceTimer);
-      advanceTimer = setTimeout(advance, 260);
+      overlay.querySelectorAll('.mh-option, .mh-duel').forEach(o => { o.setAttribute('aria-pressed', String(o === b)); o.classList.toggle('lose', o !== b); });
+      advanceTimer = setTimeout(() => { answering = false; advance(); }, hs.step ? 380 : 220);
     }
-    else if (act === 'next') { clearTimeout(advanceTimer); advance(); }
     else if (act === 'back') {
-      clearTimeout(advanceTimer);
+      clearTimeout(advanceTimer); answering = false;
       if (hs.step > 0) { hs.step--; renderQuiz(); focusTitle(); }
       else location.hash = '#/start';
     }
-    else if (act === 'retake') { hs.step = 0; hs.more = false; location.hash = '#/helper'; }
-    else if (act === 'more') { hs.more = true; renderResults(); overlay.querySelectorAll('.mh-grid .mh-heart')[SHOW_FIRST]?.focus(); }
-    else if (act === 'heart') {
-      const id = b.dataset.id;
-      hs.hearts.has(id) ? hs.hearts.delete(id) : hs.hearts.add(id);
+    else if (act === 'retake') { hs.step = 0; location.hash = '#/helper'; }
+    // "Another one": the next best match takes its place. Counted, so the daily email can show which
+    // suggestions people turn down.
+    else if (act === 'another') {
+      const at = [...overlay.querySelectorAll('.mh-another')].indexOf(b);
+      const g = byId(hs.city, b.dataset.id);
+      hs.out = [...new Set([...hs.out, b.dataset.id])];
+      persist();
+      if (g) track('helper_swap', { show: g.title });
+      const y = $id('mhScroll').scrollTop;
       renderResults();
-      overlay.querySelector(`[data-act="heart"][data-id="${CSS.escape(id)}"]`)?.focus();
+      $id('mhScroll').scrollTop = y;
+      const left = overlay.querySelectorAll('.mh-another');
+      (left[Math.min(at, left.length - 1)] || $id('mhTitle'))?.focus({ preventScroll: true });
     }
+    else if (act === 'bring-back') { hs.out = []; persist(); renderResults(); focusTitle(); }
+    else if (act === 'wild') { hs.wild = hs.wild === b.dataset.id ? '' : b.dataset.id; persist(); renderResults(); overlay.querySelector('[data-act="wild"]')?.focus({ preventScroll: true }); }
     else if (act === 'plan') {
-      const { items } = rank(hs.city);
-      const hearted = items.filter(x => hs.hearts.has(x.g.id)).map(x => x.g.id);
-      hs.short[hs.city] = hearted.length ? hearted : items.map(x => x.g.id);
-      hs.kinds = [...new Set([...hs.kinds, ...kindsFromAnswers(hs.ans)])];
+      const { items, wild } = rank(hs.city);
+      const extra = wild && hs.wild === wild.g.id ? [wild] : [];
+      hs.short[hs.city] = [...items, ...extra].map(x => x.g.id);
+      hs.kinds = [...new Set([...hs.kinds, ...kindsFromAnswers(hs.ans), ...extra.map(x => wildBox(x.g)?.[0]).filter(Boolean)])];
       persist();
       document.dispatchEvent(new CustomEvent('mh-kinds-change'));
       track('helper_plan');
@@ -978,7 +928,7 @@
   function route() {
     const r = location.hash.replace(/^#/, '');
     if (r === '/helper/results') {
-      if (!hs.ans.vibe || !hs.ans.who || !hs.ans.known) { hs.step = 0; return show('quiz'); }
+      if (!answered(hs.ans)) { hs.step = 0; return show('quiz'); }
       return show('results');
     }
     if (r === '/helper') { if (hs.screen !== 'quiz' && hs.step === 0) track('helper_start'); return show('quiz'); }
@@ -1042,7 +992,7 @@
         <button type="button" data-bact="edit">Edit shortlist</button>
         <button type="button" data-bact="clear">Remove shortlist</button></div></div>
       <div class="mh-banner-chips">${entries.map(g => `<span class="mh-chip${live && !live.has(g.id) ? ' off' : ''}">${h(g.title)}</span>`).join('')}</div>
-      ${missing.length ? `<div class="small">${missing.map(g => h(g.title)).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} playing on your dates.${vibesOf(hs.ans).length && hs.ans.who ? ` <button type="button" class="mh-swap" data-bact="swap">Swap for matches that are playing</button>` : ''}</div>` : '<div class="small">Shortlisted shows are marked ♥ in the musicals list and in each day’s performances.</div>'}`;
+      ${missing.length ? `<div class="small">${missing.map(g => h(g.title)).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} playing on your dates.${answered(hs.ans) ? ` <button type="button" class="mh-swap" data-bact="swap">Swap for matches that are playing</button>` : ''}</div>` : '<div class="small">Shortlisted shows are marked ♥ in the musicals list and in each day’s performances.</div>'}`;
   }
   function onBannerClick(e) {
     const b = e.target.closest('[data-bact]');
@@ -1051,7 +1001,7 @@
     const shows = state.data?.[state.city]?.shows || [];
     if (act === 'only') { for (const s of shows) isShort(s.name) ? state.excluded[state.city].delete(s.name) : state.excluded[state.city].add(s.name); }
     else if (act === 'all') { for (const s of shows) state.excluded[state.city].delete(s.name); }
-    else if (act === 'edit') { hs.city = state.city; hs.hearts = new Set(hs.short[hs.city]); location.hash = hs.ans.vibe ? '#/helper/results' : '#/helper'; return; }
+    else if (act === 'edit') { hs.city = state.city; hs.step = 0; location.hash = answered(hs.ans) ? '#/helper/results' : '#/helper'; return; }
     else if (act === 'clear') { hs.short[state.city] = []; persist(); }
     // 14 Dec 2026: the shortlist is made before the dates are chosen, so some shows on it may not play on the
     // trip. This swaps those for the next best matches from the same answers that do play on the dates.
@@ -1061,7 +1011,7 @@
       const ids = hs.short[state.city] || [];
       const keep = ids.filter(id => live.has(id));
       hs.city = state.city;
-      const add = rank(state.city).items.map(x => x.g.id).filter(id => !keep.includes(id)).slice(0, ids.length - keep.length);
+      const add = rank(state.city).all.map(x => x.g.id).filter(id => !keep.includes(id) && !hs.out.includes(id)).slice(0, ids.length - keep.length);
       hs.short[state.city] = [...keep, ...add];
       persist();
     }

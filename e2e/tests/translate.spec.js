@@ -118,13 +118,11 @@ test("Help me choose: suggested shows are marked", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "London · West End", exact: true }).click();
   await page.locator(".mh-help button[data-act=\"help\"]").click();
-  for (const question of ["Who’s coming?", "What kind of night out?", "Famous titles, or hidden gems?"]) {
+  for (const question of ["Who’s coming?", "Which night sounds better?", "How do you want to leave?", "And the songs?", "Pick a mood.", "Last one. Which is more you?"]) {
     await expect(page.locator("#mhTitle")).toHaveText(question);
-    await page.locator("button.mh-option").first().click();
-    // Since 3 Dec 2026 the mood question takes one or two answers and moves on with Next.
-    if (question === "What kind of night out?") await page.getByRole("button", { name: "Next →" }).click();
+    await page.locator("button.mh-option, button.mh-duel").first().click();
   }
-  await expect(page.locator("#mhTitle")).toContainText("Your shortlist for London");
+  await expect(page.locator("#mhTitle")).toHaveText("Your best match in London");
   await expect(page.locator(".mh-show-title").first()).toBeVisible();
   expect(await kept(page.locator(".mh-show-title").first()), "suggested show title").toBe(true);
   expect(await kept(page.locator(".mh-show-venue").first()), "suggested show theatre").toBe(true);
