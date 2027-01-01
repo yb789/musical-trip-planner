@@ -146,7 +146,8 @@ HOW = {"tag": "certain", "click": "matched by click time", "likely": "likely"}
 
 
 def sales_rows(rows):
-    """Every sale ever recorded (lib/sales.js), newest first, with the button, page and source of its click."""
+    """Every sale ever recorded (lib/sales.js), newest first, with the button, page and source of its click.
+    "amount" is what the buyer paid the seller for the tickets (Impact's sale amount); the dashboard adds it up per seller."""
     out = []
     for s in rows:
         sub = str(s.get("subId") or "")
@@ -158,7 +159,8 @@ def sales_rows(rows):
             "show": show.replace("-", " ").capitalize() if show and sub != "shared-plan" else "(not known)",
             "seller": s.get("seller") or "", "came_from": source_name("" if source == "direct" else source) if how else "not known",
             "sure": HOW.get(how, "not known"), "button": BUTTONS.get(where, sub or "not known"), "page": s.get("page") or "",
-            "commission": round(num(s.get("payout")), 2), "currency": s.get("currency") or "", "state": str(s.get("state") or "").capitalize(),
+            "commission": round(num(s.get("payout")), 2), "amount": round(num(s.get("amount")), 2),
+            "currency": s.get("currency") or "", "state": str(s.get("state") or "").capitalize(),
         })
     return sorted(out, key=lambda o: o["date"], reverse=True)
 
