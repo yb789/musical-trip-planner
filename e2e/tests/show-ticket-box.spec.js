@@ -54,7 +54,7 @@ test.describe("show-page ticket box", () => {
     // that performance's page; London Theatre Direct opens the show's page there (one link for all dates).
     // The seller name inside each button carries translate="no" (browser translation keeps it as
     // written), so the button text is read with that inner mark removed.
-    const buttons = [...r.box.matchAll(/<a class="btn tix (ltd|tm|sp)" href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(m => ({ cls: m[1], href: m[2].replace(/&amp;/g, "&"), text: m[3].replace(/<span translate="no">([^<]+)<\/span>/g, "$1") }));
+    const buttons = [...r.box.matchAll(/<a class="btn tix (ltd|tm|sp)" href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(m => ({ cls: m[1], href: m[2].replace(/&amp;/g, "&"), text: m[3].replace(/<[^>]+>/g, "") }));
     expect(buttons.map(b => b.text)).toEqual(["London Theatre Direct ↗", "SeatPlan ↗", "Ticketmaster ↗", "London Theatre Direct ↗", "SeatPlan ↗", "Ticketmaster ↗"]);
     // Each seller its own colour (Yuval, 27 Nov): Ticketmaster blue (class tm), SeatPlan dark red (sp),
     // London Theatre Direct purple (ltd).

@@ -60,7 +60,8 @@ test.describe("This week's timetable", () => {
       const texts = []; (function walk(e) { if (Array.isArray(e)) e.forEach(walk); else if (e && e.props) walk(e.props.children); else if (e != null) texts.push(String(e)); })(weekImage(pic).element);
       const handler = (await import("./api/og.js")).default, asked = {};
       for (const q of [{ week: "london", kind: "musicals", start: "2020-01-06" }, { week: "constructor", start: "x" }]) await handler({ query: q }, { setHeader() {}, status(s) { asked[q.week] = s; return this; }, json() {}, send() {} });
-      console.log(JSON.stringify({ ids, pic, texts, asked, none: weekPicture("london", "musicals", { ...data, schedule: {} }, { now }),
+      const ny = JSON.stringify(weekImage({ ...pic, blue: true }).element), ldn = JSON.stringify(weekImage(pic).element);
+      console.log(JSON.stringify({ ids, pic, texts, asked, colours: [ldn.includes("#7a1326"), ldn.includes("#14226b"), ny.includes("#7a1326"), ny.includes("#14226b")], none: weekPicture("london", "musicals", { ...data, schedule: {} }, { now }),
         empty: renderWeek("london", null, { now }), unknown: renderWeek("paris", data, { now }), sitemap: sitemapXml("2027-01-04"), city: renderCity("new-york"), weekend: renderWeekend("london", data, { now }) }));
       process.exit(0);`);
     expect(r.texts).toContain("musicaltripplanner.com/london/this-week");
@@ -71,6 +72,7 @@ test.describe("This week's timetable", () => {
     expect(r.texts.filter(t => /^\d{1,2}:\d\d\+?$/.test(t)).length, "every time is drawn, plus the two in the key").toBe(cells + 2);
     expect(r.texts.join(" ")).not.toMatch(/commission|affiliate/i);
     expect(r.asked).toEqual({ london: 404, constructor: 404 });
+    expect(r.colours, "London's picture is wine, New York's is blue").toEqual([true, false, false, true]);
     expect(r.none).toBeNull();
     expect(r.empty).toMatch(/<meta name="robots" content="noindex/);
     expect(r.unknown).toBeNull();
