@@ -133,6 +133,9 @@ test("on a show page the hotel link comes after the ticket buttons, says it is a
   await page.setContent(html);
   const line = page.locator("#hotels");
   await expect(line).toHaveText("Hotels near this theatre ↗ on Booking.com · affiliate link");
+  // Its own colour and icon, the same as in the finished plan (Yuval, 1 Jan 2027: "more visible").
+  await expect(line.locator(".stay-icon svg")).toBeVisible();
+  await expect(line).toHaveCSS("background-color", "rgb(227, 243, 242)");
   await expect(line.locator("a")).toHaveAttribute("rel", /sponsored/);
   await expect(line.locator("a")).toHaveAttribute("target", "_blank");
   const tickets = await page.locator("#nextTickets").boundingBox(), hotel = await line.boundingBox();
@@ -189,6 +192,11 @@ for (const city of ["london", "broadway"]) {
     const box = page.locator("#stayBox");
     await expect(box).toBeVisible();
     await expect(box).toContainText("This is an affiliate link");
+    // Its own colour, a filled button and the bed icon, the same as on the show pages.
+    await expect(box.locator(".stay-icon svg")).toBeVisible();
+    await expect(box).toHaveCSS("background-color", "rgb(227, 243, 242)");
+    await page.mouse.move(0, 0); // the pointer may rest on the button, which is darker then
+    await expect(box.locator("a")).toHaveCSS("background-color", "rgb(11, 107, 115)");
     // Right under the tickets, above the gift box.
     expect(await page.evaluate(() => document.getElementById("bookList").nextElementSibling.id)).toBe("stayBox");
     const trip = await page.evaluate(() => ({ start: state.start, end: state.end }));

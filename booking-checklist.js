@@ -226,6 +226,8 @@
     }
     return out;
   }
+  // Our own drawing of a bed under a moon, the same on the show pages (lib/site-pages.js); not Booking.com's logo.
+  const STAY_ICON='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v10M3 16.5h18M21 19v-4a3 3 0 0 0-3-3h-7v4.5"/><circle cx="7" cy="12.6" r="1.9"/><path d="M19.6 7.2A3.6 3.6 0 1 1 16 2.8a2.9 2.9 0 0 0 3.6 4.4z" fill="currentColor" stroke="none"/></svg>';
   function renderStayBox(after,list){
     let box=document.getElementById('stayBox');
     const places=stayPlaces(list);
@@ -233,7 +235,7 @@
     if(!box){box=document.createElement('section');box.id='stayBox';box.setAttribute('aria-labelledby','stayTitle');after.after(box)}
     const was=box.querySelector('select')?.value;
     const at=Math.max(0,places.findIndex(p=>p.name===was));
-    box.innerHTML=`<h3 id="stayTitle">Stay near your shows</h3><p class="stay-when"></p><div class="stay-row">${places.length>1
+    box.innerHTML=`<div class="stay-head"><span class="stay-icon" aria-hidden="true">${STAY_ICON}</span><div><h3 id="stayTitle">Stay near your shows</h3><p class="stay-when"></p></div></div><div class="stay-row">${places.length>1
       ?`<label>Near <select translate="no">${places.map((p,i)=>`<option${i===at?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`
       :`<span class="stay-near">Near <b translate="no">${esc(places[0].name)}</b></span>`}<a target="_blank" rel="noopener nofollow sponsored">See hotels on Booking.com ↗</a></div><p class="stay-note">Opens in a new tab with your dates filled in. This is an affiliate link: we may earn a small commission if you book, at no extra cost to you.</p>`;
     const sel=box.querySelector('select');
