@@ -38,6 +38,11 @@ test.describe("month pages", () => {
     test.skip(!LOCAL, CODE_ONLY);
     const r = inSite(`import { renderMonthPage, guide, firstDate, sitemapXml, renderCity } from "./lib/site-pages.js";
       const now = new Date("2026-12-18T10:00:00Z");
+      // Four made-up closings and one opening beside the guide's own: as January's shows are marked closed
+      // in the show data the real lists run empty, and that must not fail this test.
+      for (const c of ["london", "new-york"]) guide(c).push(
+        ...[1, 2, 3, 4].map(n => ({ id: "test-closing-" + n, title: "Test Closing " + n, status: "running", limitedRun: true, dates: "Closes 2" + n + " Jan 2027", bookingUntil: "2027-01-2" + n })),
+        { id: "test-opening", title: "Test Opening", status: "upcoming", limitedRun: true, dates: "20 Jan – 24 Apr 2027", bookingUntil: "2027-04-24" });
       const out = { sitemap: sitemapXml("2026-12-18"), march: renderMonthPage("london", "march-2027", { now }), bad: renderMonthPage("london", "smarch-2027", { now }) };
       for (const c of ["london", "new-york"]) {
         const live = guide(c).filter(g => !g.closed);
@@ -69,7 +74,7 @@ test.describe("month pages", () => {
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/january-2027/</loc>`);
       expect(r.sitemap).toContain(`<loc>https://musicaltripplanner.com/${c}/february-2027/</loc>`);
     }
-    expect(r.london.opening.length + r["new-york"].opening.length).toBeGreaterThan(0);
+    for (const c of ["london", "new-york"]) expect(r[c].opening).toContain("test-opening");
     // Only this month and the next two, and only real month names.
     expect(r.march).toBeNull();
     expect(r.bad).toBeNull();
