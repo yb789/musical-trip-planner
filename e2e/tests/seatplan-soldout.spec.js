@@ -70,7 +70,7 @@ for (const soldOut of [true, false]) {
       await expect(sp).toHaveClass(/sp-soldout/);
       await expect(sp).toHaveText(/Sold out on SeatPlan · other dates/);
     } else {
-      await expect(sp).toHaveText(/Compare on SeatPlan/);
+      await expect(sp).toHaveText(/Buy on SeatPlan/);
       await expect(sp).not.toHaveClass(/sp-soldout/);
     }
     // Still clickable: the "Buy tickets" box links through /go to SeatPlan.
