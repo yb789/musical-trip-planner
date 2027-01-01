@@ -45,6 +45,14 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   const b = await choose(page, "evening");
   const filledBefore = await page.locator("button.pc-slot.filled").count();
 
+  // Note that the animation started and Skip was shown at the moment it happens: on a slow machine it has
+  // ended by itself before the checks below are done (GitHub's Safari run, 1 Jan 2027).
+  await page.evaluate(() => {
+    const el = document.getElementById("finishConfirm");
+    new MutationObserver(() => {
+      if (el.classList.contains("pr-playing")) window.__played = { skip: getComputedStyle(document.getElementById("prSkip")).display !== "none" };
+    }).observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
   await page.locator("#finishBtn").click();
   const box = page.locator("#finishConfirm");
   await expect(page.getByRole("heading", { name: "Your trip at a glance" })).toBeVisible();
@@ -65,8 +73,7 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   await expect(page.locator("#prSum")).toContainText(`2 shows on ${days} day${days === 1 ? "" : "s"}`);
 
   // It plays, then ends by itself within a few seconds.
-  await expect(box).toHaveClass(/pr-playing/);
-  await expect(page.locator("#prSkip")).toBeVisible();
+  expect(await page.evaluate(() => window.__played)).toEqual({ skip: true });
   await expect(box).not.toHaveClass(/pr-playing/, { timeout: 6_000 });
   await expect(page.locator("#prSkip")).toBeHidden();
 
@@ -82,6 +89,7 @@ test("Finish planning shows the trip as a calendar, each show in its day and slo
   await page.clock.pauseAt(Date.now() + 1000);
   await page.locator("#finishBtn").click();
   await expect(box).toHaveClass(/pr-playing/);
+  await expect(page.locator("#prSkip")).toBeVisible();
   await page.locator("#prSkip").click();
   await expect(box).not.toHaveClass(/pr-playing/);
   await expect(box.locator(".pr-show").first()).toHaveCSS("opacity", "1");
