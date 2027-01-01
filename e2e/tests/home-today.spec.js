@@ -37,8 +37,8 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   await expect(rows.nth(0)).toHaveAttribute("href", "/london/wicked/");
   await expect(rows.nth(0)).toHaveAttribute("target", "_blank");
   await expect(rows.nth(0).locator(".mh-today-time")).toHaveText("2:30pm");
-  await expect(rows.nth(0).locator(".mh-today-from")).toHaveText("from £25");
-  await expect(rows.nth(1).locator(".mh-today-from")).toHaveText("See prices"); // no price known: words, never a guessed number
+  // No price, even when the answer carries one (1 Jan 2027, Yuval: "we don't trust these numbers").
+  await expect(box).not.toContainText(/[£$]\d/);
   await expect(rows.nth(2).locator(".mh-today-time")).toHaveText("7pm");
   await expect(rows.nth(0)).toContainText("Times & tickets");
   // More shows play today than the three listed: a button says so, in words.
@@ -52,7 +52,7 @@ test("the opening screen lists today's remaining shows, each linking to its own 
   await expect(box.locator("h2")).toHaveText("Still to play today on Broadway");
   await expect(box.locator(".mh-today-list a")).toHaveCount(1);
   await expect(box.locator(".mh-today-list a")).toHaveAttribute("href", "/new-york/hadestown/");
-  await expect(box.locator(".mh-today-from")).toHaveText("from $59");
+  await expect(box).not.toContainText(/[£$]\d/);
   await expect(box.locator(".mh-today-all")).toHaveCount(0); // nothing more to show: no button
   await expect(box.locator(".mh-today-more a")).toHaveAttribute("href", "/new-york/");
   // The ways in come before today's shows (4 Dec 2026); since start screen "D" (15 Dec 2026) they are
@@ -120,7 +120,6 @@ test("with nothing left today the block is not shown, and odd answers are ignore
   const rows = other.locator("#mhToday .mh-today-list a");
   await expect(rows).toHaveCount(1);
   await expect(rows.locator(".mh-today-title")).toHaveText("<b>Wicked</b>"); // shown as text, not as markup
-  await expect(rows.locator(".mh-today-from")).toHaveText("See prices"); // "about £9" is not a price we show
   await other.close();
 });
 

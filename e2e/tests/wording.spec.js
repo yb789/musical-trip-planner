@@ -95,12 +95,9 @@ test("prices are not credited to a seller without a button", () => {
   test.skip(!LOCAL, CODE_ONLY);
   const src = inSite(`import fs from "node:fs";
     console.log(JSON.stringify({ helper: fs.readFileSync("show-helper.js", "utf8"), prices: fs.readFileSync("patch-ticket-prices.mjs", "utf8") }));`);
-  expect(src.helper).not.toContain("lowest price seen on ${PRICE_SRC");
-  // 29 Dec 2026: we read one site per city, and SeatPlan was often cheaper, so it is never "the lowest".
-  expect(src.prices).toContain("the starting price on one ticket site when we last checked");
-  expect(src.prices).not.toMatch(/lowest ticket price/i);
-  expect(src.helper).not.toContain("<small>lowest price");
-  expect(src.prices).not.toContain("lowest ticket price on ${PRICE_SRC");
+  // 1 Jan 2027: the prices are gone from the planner and "Help me choose" altogether (Yuval's choice).
+  expect(src.helper).not.toMatch(/Tickets from|type=prices/);
+  expect(src.prices).not.toContain("esc(m.from)");
 });
 
 test("matinees week strip shows the date and what the number counts", () => {
@@ -140,12 +137,28 @@ async function finishedPlan(page) {
 }
 test("finished plan: no price next to a seller it doesn't come from", async ({ page }) => {
   await openTrip(page);
-  if (LOCAL) await expect(page.locator("#priceNote")).toHaveText("“from £/$” is the starting price on one ticket site when we last checked. Other sellers can be lower or higher.");
+  await expect(page.locator("#priceNote, .from-price")).toHaveCount(0);
   await finishedPlan(page);
   await expect(page.locator("#exportPanel")).toContainText("Prices differ between ticket sites, so compare before you pay.");
   const sellers = await page.locator("button.book-seller").evaluateAll(bs => bs.map(b => b.dataset.seller));
   test.skip(!sellers.some(s => ["ltd", "seatplan", "ticketmaster"].includes(s)), "the show chosen has only its official ticket site");
   await expect(page.locator(".book-price").filter({ hasText: /^from / })).toHaveCount(0);
+});
+test("planner day list: no price under a time, and Sold out stays", async ({ page }) => {
+  test.skip(!LOCAL, "needs the sample schedule");
+  await page.route("**/api/schedule?**", route => {
+    const q = new URL(route.request().url()).searchParams;
+    const schedule = {};
+    for (let d = new Date(`${q.get("start")}T12:00:00Z`); d <= new Date(`${q.get("end")}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) schedule[d.toISOString().slice(0, 10)] = [["Zebra Crossing Song", "19:30", { from: "£30" }], ["Quiet Lantern", "19:45", { soldOut: true }]];
+    const shows = ["Zebra Crossing Song", "Quiet Lantern"].map(name => ({ name, venue: "Test Theatre", ticketUrl: "", sourceTicketUrl: "https://www.londonboxoffice.co.uk/search/day/x/", infoUrl: "", kind: "musical" }));
+    return route.fulfill({ json: { city: q.get("city"), start: q.get("start"), end: q.get("end"), refreshedAt: new Date().toISOString(), shows, schedule, sources: ["Sample"], concerts: { shows: [], schedule: {} } } });
+  });
+  await openTrip(page);
+  const html = await page.evaluate(() => cards(current().schedule[state.active]));
+  expect(html).toContain("Zebra Crossing Song");
+  expect(html).toContain(">Sold out</span>");
+  expect(html).not.toMatch(/[£$]\d/);
+  await expect(page.locator("body")).not.toContainText(/from £30/);
 });
 test("finished plan: the price stays when the only button opens the site it comes from", async ({ page }) => {
   test.skip(!LOCAL, "needs the sample schedule");

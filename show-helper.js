@@ -660,23 +660,10 @@
     </div>`;
   }
 
-  // ---------- prices and the way to the tickets, on each suggested show (3 Dec 2026) ----------
-  // Tickets are sold on the show's own page (times, Ticketmaster and SeatPlan buttons), so each card
-  // links there. The price is the lowest "from" price the planner has seen: on the trip's dates when
-  // they are loaded, otherwise this week's (/api/pages?type=prices). Its source is named, as on the
-  // show pages: it is usually neither seller's own price. No price is shown when none is known.
-  const PRICE_SRC = { london: 'London Box Office', broadway: 'Broadway.com' };
-  const PRICE_OK = /^[£$]\d+(\.\d{1,2})?$/;
-  const weekPrices = {};
-  function loadPrices(city) {
-    if (city in weekPrices) return;
-    weekPrices[city] = null;
-    fetch(`/api/pages?type=prices&city=${city}`).then(r => (r.ok ? r.json() : null)).then(j => {
-      const p = j && j.prices && typeof j.prices === 'object' ? j.prices : {};
-      weekPrices[city] = Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' && PRICE_OK.test(v)));
-      if (hs.screen === 'results' && hs.city === city && Object.keys(weekPrices[city]).length) renderResults();
-    }).catch(() => { weekPrices[city] = {}; });
-  }
+  // ---------- the way to the tickets, on each suggested show (3 Dec 2026) ----------
+  // Tickets are sold on the show's own page (times and the sellers' buttons), so each card links there.
+  // No prices here since 1 Jan 2027 (Yuval: "we don't trust these numbers"): they were Broadway.com's or
+  // London Box Office's, and neither has a button.
   // ---- "On today" on the opening screen (4 Dec 2026) ----
   // Half of all page views land here and few visitors went on to choose dates, so the screen shows
   // something useful straight away: the shows still to start today in the chosen city, each linking
@@ -711,33 +698,14 @@
     if (!t || !t.shows.length) { box.hidden = true; box.innerHTML = ''; return; }
     const london = hs.city === 'london';
     box.innerHTML = `<h2 class="mh-today-h">Still to play today ${london ? 'in the West End' : 'on Broadway'}</h2>
-      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span>${PRICE_OK.test(s.from || '') ? `<span class="mh-today-from">from ${h(s.from)}</span>` : '<span class="mh-today-from mh-today-noprice">See prices</span>'}<span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
+      <ul class="mh-today-list">${t.shows.map(s => `<li><a href="${showPage(hs.city, s)}" target="_blank" rel="noopener" data-today="${h(s.title)}"><span class="mh-today-time">${clock12(s.time)}</span><span class="mh-today-title">${h(s.title)}</span><span class="mh-today-go">Times &amp; tickets →</span></a></li>`).join('')}</ul>
       ${t.total > t.shows.length && !t.failed ? `<button type="button" class="mh-today-all" data-today-all${t.loading ? ' disabled' : ''}>${t.loading ? 'Loading today’s shows…' : `${t.total - t.shows.length} more shows play today. Press here to see them all ▾`}</button>` : ''}
       <p class="mh-today-more">${t.all ? `All ${t.shows.length} shows still to start today are listed. ` : ''}<a href="/${london ? 'london' : 'new-york'}/">See every ${london ? 'West End' : 'Broadway'} show →</a></p>`;
     box.hidden = false;
   }
-  function tripPrices(city) {
-    try {
-      if (!state.start || !state.end) return null;
-      const low = {};
-      for (const [date, list] of Object.entries(state.data?.[city]?.schedule || {})) {
-        if (date < state.start || date > state.end) continue;
-        for (const e of list || []) {
-          const m = e && e[2];
-          if (!m || !m.from || m.soldOut || !PRICE_OK.test(m.from)) continue;
-          const g = entryForName(city, e[0]);
-          if (!g) continue;
-          const n = Number(m.from.slice(1));
-          if (!low[g.id] || n < low[g.id].n) low[g.id] = { n, from: m.from };
-        }
-      }
-      return low;
-    } catch { return null; }
-  }
   const showPage = (city, g) => `/${city === 'broadway' ? 'new-york' : 'london'}/${encodeURIComponent(g.id)}/`;
 
   function renderResults() {
-    const trip = tripPrices(hs.city) || {}, week = weekPrices[hs.city] || {};
     const { items, live, more, exact } = rank(hs.city);
     const basis = [WHO_LBL[hs.ans.who], vibesOf(hs.ans).map(v => VIBE_WHY[v]).join(' + '), KNOWN_LBL[hs.ans.known]].filter(Boolean).join(' · ');
     const planning = (() => { try { return !!(state.start && state.end); } catch { return false; } })();
@@ -758,7 +726,7 @@
           <div class="mh-pills">${pills.map(p => `<span class="pill">${h(p)}</span>`).join('')}</div>
           <p class="mh-blurb">${h(g.blurb)}</p>
           <div class="mh-why"><b>Why it fits:</b> ${h(whyLine(x, hs.city))}.</div>${meta}
-          <div class="mh-tix-row">${trip[g.id] || week[g.id] ? `<div class="mh-price"><b>Tickets from ${h(trip[g.id] ? trip[g.id].from : week[g.id])}</b><small>on one ticket site ${trip[g.id] ? 'for your dates' : 'this week'}; others can be lower or higher</small></div>` : ''}<a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
+          <div class="mh-tix-row"><a class="mh-tix" href="${showPage(hs.city, g)}" target="_blank" rel="noopener" data-tix="${h(g.title)}">Times &amp; tickets →</a></div>
           <a class="mh-listen" href="https://open.spotify.com/search/${encodeURIComponent(g.listen || g.title)}" target="_blank" rel="noopener">Listen to the cast recording ↗</a></article>`;
       }).join('')}</div>${more ? `<p class="mh-more-row"><button type="button" class="mh-btn" data-act="more">Show ${more} more ${more === 1 ? 'match' : 'matches'}</button></p>` : ''}` : `<div class="mh-empty">No shows in our guide match these dates yet. Try the planner directly, it lists everything that is playing.</div>`}
       <p class="small">The helper suggests musicals only; plays and other shows you ticked are waiting in the planner. ${autoKinds.length ? `<span id="mhAutoKinds">From your answers, ${h(autoKinds.join(' and '))} will also be ticked in your planner; you can untick ${autoKinds.length === 1 ? 'it' : 'them'} there.</span> ` : ''}${scope} Descriptions are our own short summaries; check each show’s age guidance before booking.</p>
@@ -771,7 +739,6 @@
     overlay.dataset.screen = screen;
     overlay.classList.remove('hidden');
     document.body.classList.add('mh-open');
-    if (screen !== 'welcome' && screen !== 'resume') loadPrices(hs.city);
     if (screen === 'welcome') renderWelcome();
     else if (screen === 'resume') renderResume(false);
     else if (screen === 'quiz') renderQuiz();

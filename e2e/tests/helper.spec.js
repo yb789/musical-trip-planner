@@ -294,14 +294,11 @@ test("'With teenagers' keeps adults-only shows off the list", async ({ page }) =
   for (const t of list) expect(adults.has(t), `${t} is for adults`).toBe(false);
 });
 
-// ---- Price and "Times & tickets" on each suggested show (3 Dec 2026) ----
-// The tickets are on the show's own page, so each card links there; the price is the lowest "from"
-// price the planner has seen, with its source named.
+// ---- "Times & tickets" on each suggested show (3 Dec 2026) ----
+// The tickets are on the show's own page, so each card links there. No prices since 1 Jan 2027 (Yuval:
+// "we don't trust these numbers"): they came from sites that have no button.
 const FAMILY = { city: "london", seed: 9, ans: { who: "family", vibe: ["spectacle"], known: "classic", count: "many" } };
-const pricesAnswer = (page, prices) => page.route("**/api/pages?type=prices**", route => route.fulfill({ json: { city: "london", source: "London Box Office", prices } }));
-
 test("each suggested show links to its own page for times and tickets", async ({ page, request }) => {
-  await pricesAnswer(page, {});
   await openResults(page, FAMILY);
   const ids = new Map(guide("london").map(g => [g.title, g.id]));
   const cards = page.locator("article.mh-show");
@@ -314,44 +311,28 @@ test("each suggested show links to its own page for times and tickets", async ({
     await expect(link).toHaveAttribute("href", `/london/${ids.get(name)}/`);
     await expect(link).toHaveAttribute("target", "_blank"); // the shortlist stays open behind it
   }
-  // No price is shown when none is known.
-  await expect(page.locator(".mh-price")).toHaveCount(0);
+  await expect(page.locator("#helperOverlay")).not.toContainText(/[£$]\d/);
   // The page it points at exists (a deployed site; the local copy can't read the ticket sites).
   if (!LOCAL) expect((await request.get(await cards.first().locator("a.mh-tix").getAttribute("href"))).status()).toBe(200);
 });
 
-test("a suggested show carries this week's lowest price, with where it was seen", async ({ page }) => {
-  const all = Object.fromEntries(guide("london").map(g => [g.id, "£25"]));
-  delete all.wicked;
-  all["the-lion-king"] = "<b>£1</b>"; // anything that is not a plain price is left out
-  await pricesAnswer(page, all);
-  await openResults(page, FAMILY);
-  const card = name => page.locator("article.mh-show").filter({ has: page.locator(".mh-show-title", { hasText: new RegExp(`^${name}$`) }) });
-  await expect(card("Paddington The Musical").locator(".mh-price b")).toHaveText("Tickets from £25");
-  await expect(card("Paddington The Musical").locator(".mh-price small")).toHaveText("on one ticket site this week; others can be lower or higher");
-  await expect(card("Wicked")).toHaveCount(1);
-  await expect(card("Wicked").locator(".mh-price")).toHaveCount(0);
-  await expect(card("The Lion King").locator(".mh-price")).toHaveCount(0);
-  await expect(card("Wicked").locator("a.mh-tix")).toBeVisible();
-});
-
-test("with trip dates chosen, the price is the lowest one on those dates", async ({ page }) => {
-  test.skip(!LOCAL, "needs the sample schedule's known prices; the live schedule's prices change");
-  await pricesAnswer(page, { wicked: "£99" });
+test("with trip dates chosen, the shortlist still shows no price", async ({ page }) => {
+  // The sample schedule has a price for Wicked on these dates; until 1 Jan 2027 it was shown here.
+  const asked = [];
+  page.on("request", r => { if (/type=prices/.test(r.url())) asked.push(r.url()); });
   await page.goto("/");
   await planFromStart(page);
   await expect(page.locator("button.pc-slot.empty").filter({ hasText: /Choose/ }).first()).toBeVisible({ timeout: 15_000 });
   await page.locator("#helperBtn").click();
   await answerAll(page);
   await expect(title(page)).toContainText("Your shortlist for London");
-  const wicked = page.locator("article.mh-show").filter({ hasText: "Wicked" });
-  await expect(wicked.locator(".mh-price b")).toHaveText("Tickets from £30");
-  await expect(wicked.locator(".mh-price small")).toHaveText("on one ticket site for your dates; others can be lower or higher");
+  await expect(page.locator("article.mh-show a.mh-tix").first()).toBeVisible();
+  await expect(page.locator("article.mh-show").filter({ hasText: /[£$]\d/ })).toHaveCount(0);
   await expect(page.locator(".mh-footer button.mh-btn.primary")).toHaveText("See them in the planner →");
+  expect(asked).toEqual([]);
 });
 
 test("opening a show's page from the shortlist is counted", async ({ page }) => {
-  await pricesAnswer(page, {});
   await openResults(page, FAMILY);
   await page.evaluate(() => {
     window.__steps = []; window.mtpTrack = (ev, extra) => window.__steps.push(`${ev}:${(extra || {}).show || ""}`);
@@ -363,34 +344,14 @@ test("opening a show's page from the shortlist is counted", async ({ page }) => 
   expect(await page.evaluate(() => window.__steps)).toEqual([`helper_tickets:${name}`]);
 });
 
-test("the prices address answers for both cities and refuses anything else", async ({ request }) => {
-  for (const [city, slug, source] of [["london", "london", "London Box Office"], ["broadway", "new-york", "Broadway.com"]]) {
-    const res = await request.get(`/api/pages?type=prices&city=${city}`);
-    expect(res.status()).toBe(200);
-    const j = await res.json();
-    expect(j.city).toBe(slug);
-    expect(j.source).toBe(source);
-    const ids = new Set(guide(city).map(g => g.id));
-    for (const [id, price] of Object.entries(j.prices)) {
-      expect(ids.has(id), `${id} is a show in the guide`).toBe(true);
-      expect(price).toMatch(/^[£$]\d+(\.\d{1,2})?$/);
-    }
-  }
-  expect((await request.get("/api/pages?type=prices&city=paris")).status()).toBe(400);
-});
-
-test("lowest price per show from a stored week, and the email line for opened show pages", () => {
+test("the email line for show pages opened from the shortlist", () => {
   test.skip(!LOCAL, CODE_ONLY);
-  const r = inSite(`import { showPrices } from "./lib/site-pages.js"; import { normalizeEvent } from "./lib/events.js"; import { yesterdayLines } from "./lib/daily-report.js";
-    const prices = showPrices("london", { schedule: {
-      "2026-12-05": [["Wicked", "14:30", { from: "£45" }], ["Wicked", "19:30", { from: "£29.50" }], ["Disney's The Lion King", "14:30", { from: "£38" }], ["Hamilton", "19:30", { from: "£20", soldOut: true }]],
-      "2026-12-06": [["Wicked", "15:00", { from: "£60" }], ["Hamilton", "15:00", { from: "about £40" }], ["Hamilton", "19:30"], ["A Show Nobody Knows", "19:30", { from: "£5" }]] } });
+  const r = inSite(`import { normalizeEvent } from "./lib/events.js"; import { yesterdayLines } from "./lib/daily-report.js";
     const ev = normalizeEvent({ event: "helper_tickets", page: "/", city: "london", show: "Wicked" });
     const day = "2026-12-02";
     const lines = yesterdayLines({ date: "2026-12-03T04:00:00Z", site: { recent: { referrers: [], goShows: [], events: [{ day, event: "pageview", n: 9, visitors: 4 }],
       searches: [{ day, event: "helper_tickets", show: "Wicked", n: 3 }, { day, event: "helper_tickets", show: "Hamilton", n: 1 }] } } });
-    console.log(JSON.stringify({ prices, ev, lines }));`);
-  expect(r.prices).toEqual({ wicked: "£29.50", "the-lion-king": "£38" });
+    console.log(JSON.stringify({ ev, lines }));`);
   expect(r.ev).toMatchObject({ event: "helper_tickets", show: "Wicked" });
   expect(r.lines).toContain("Show pages opened from the helper's shortlist (Times & tickets): Wicked 3 · Hamilton 1.");
 });
