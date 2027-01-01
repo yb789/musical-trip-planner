@@ -91,6 +91,8 @@ test("on a small phone both pictures and Back are on screen, without scrolling",
   for (const question of QUESTIONS.slice(1)) {
     await expect(title(page)).toHaveText(question);
     await expect(choices(page)).toHaveCount(2);
+    // Both photos really loaded (1 Jan 2027: photo-like pictures in place of the drawings).
+    await expect.poll(() => page.locator("button.mh-duel img").evaluateAll(l => l.map(i => i.complete && i.naturalWidth > 0))).toEqual([true, true]);
     for (const el of [choices(page).nth(0), choices(page).nth(1), page.getByRole("button", { name: "← Back" })]) await expect(el).toBeInViewport({ ratio: 1 });
     expect(await page.locator("#mhScroll").evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     await choices(page).first().click();
@@ -220,16 +222,17 @@ test("a reason is only given when the show has it", () => {
   expect(r.unknown).not.toContain("songs written for the show");
 });
 
-test("the scores are complete rows for shows that are in the guide, and every picture exists", () => {
+test("the scores are complete rows for shows that are in the guide, and every question's picture exists and is light", () => {
   test.skip(!LOCAL, CODE_ONLY);
   const tastes = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "show-tastes.json"), "utf8"));
   for (const city of ["london", "broadway"]) for (const [id, row] of Object.entries(tastes[city])) {
     expect(row, `${city}/${id}`).toHaveLength(7);
     for (const n of row) expect([0, 1, 2, 3], `${city}/${id}`).toContain(n);
   }
-  const art = inSite(`globalThis.window = globalThis; await import("./show-taste.js"); await import("./show-art.js");
-    console.log(JSON.stringify(mhTaste.DUELS.flatMap(d => [d.a.art, d.b.art]).filter(k => !mhArt.has(k))));`);
-  expect(art).toEqual([]);
+  const pics = inSite(`await import("./show-taste.js"); console.log(JSON.stringify(mhTaste.DUELS.flatMap(d => [d.a.pic, d.b.pic])));`);
+  expect(new Set(pics).size).toBe(10);
+  // Under 100 KB each: a question's two pictures must not keep a phone waiting.
+  for (const p of pics) expect(fs.statSync(path.join(ROOT, "static", "pictures", "choose", `${p}.webp`)).size, p).toBeLessThan(100_000);
 });
 
 test("without dates, a show about to close is not suggested", async ({ page }) => {

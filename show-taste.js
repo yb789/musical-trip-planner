@@ -6,13 +6,13 @@
 // No page code here: show-helper.js uses it through window.mhTaste, and the tests run it on its own.
 (root => {
   const KEYS = ['wow', 'heart', 'funny', 'dark', 'party', 'hits', 'famous'];
-  // Two pictures a question. want: what the answer asks for (minus = the opposite).
+  // Two pictures a question (pic: static/pictures/choose/<pic>.webp). want: what the answer asks for (minus = the opposite).
   const DUELS = [
-    { q: 'Which night sounds better?', a: { t: 'Jaws drop', s: 'Huge sets and stage magic', art: 'chandelier', want: { wow: 3 } }, b: { t: 'Close enough to touch', s: 'A small stage and big voices', art: 'pint', want: { wow: -2 } } },
-    { q: 'How do you want to leave?', a: { t: 'Aching from laughing', s: 'Silly, sharp, a bit cheeky', art: 'face', want: { funny: 2, heart: -1 } }, b: { t: 'Wiping away a tear', s: 'A story that stays with you', art: 'heart', want: { heart: 2, funny: -1 } } },
-    { q: 'And the songs?', a: { t: 'I know every word', s: 'Hits you can hum already', art: 'disco', want: { hits: 2, party: 1 } }, b: { t: 'Brand new to me', s: 'Songs written for the show', art: 'guitar', want: { hits: -2 } } },
-    { q: 'Pick a mood.', a: { t: 'Sunshine', s: 'Bright, warm, everyone up dancing', art: 'island', want: { dark: -2, party: 1 } }, b: { t: 'Shadows', s: 'Secrets, danger and candlelight', art: 'door', want: { dark: 2, party: -1 } } },
-    { q: 'Last one. Which is more you?', a: { t: 'The big name', s: 'The one everybody talks about', art: 'marquee', want: { famous: 2 } }, b: { t: 'The secret find', s: 'The one you tell friends about', art: 'gem', want: { famous: -2 } } }
+    { q: 'Which night sounds better?', a: { t: 'Jaws drop', s: 'Huge sets and stage magic', pic: 'jaws', want: { wow: 3 } }, b: { t: 'Close enough to touch', s: 'A small stage and big voices', pic: 'close', want: { wow: -2 } } },
+    { q: 'How do you want to leave?', a: { t: 'Aching from laughing', s: 'Silly, sharp, a bit cheeky', pic: 'laugh', want: { funny: 2, heart: -1 } }, b: { t: 'Wiping away a tear', s: 'A story that stays with you', pic: 'tear', want: { heart: 2, funny: -1 } } },
+    { q: 'And the songs?', a: { t: 'I know every word', s: 'Hits you can hum already', pic: 'known', want: { hits: 2, party: 1 } }, b: { t: 'Brand new to me', s: 'Songs written for the show', pic: 'new', want: { hits: -2 } } },
+    { q: 'Pick a mood.', a: { t: 'Sunshine', s: 'Bright, warm, everyone up dancing', pic: 'sunshine', want: { dark: -2, party: 1 } }, b: { t: 'Shadows', s: 'Secrets, danger and candlelight', pic: 'shadows', want: { dark: 2, party: -1 } } },
+    { q: 'Last one. Which is more you?', a: { t: 'The big name', s: 'The one everybody talks about', pic: 'famous', want: { famous: 2 } }, b: { t: 'The secret find', s: 'The one you tell friends about', pic: 'secret', want: { famous: -2 } } }
   ];
   // What a reason says when the show has it (2 or 3) and the visitor asked for it, or has none of it (0) and
   // the visitor asked for the opposite. Nothing in between is ever given as a reason.
