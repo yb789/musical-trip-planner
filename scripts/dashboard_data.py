@@ -8,8 +8,8 @@ Usage:
     python3 scripts/dashboard_data.py REPORT OUT_DIR
 
 REPORT is either that JSON or the whole email text (the markers are found automatically).
-Writes one JSON file per dashboard dataset (17, among them go_by_source: ticket clicks by where the
-visitor came from, and sales: every sale with where it came from) into OUT_DIR (an array of row objects each) and prints
+Writes one JSON file per dashboard dataset (18, among them go_by_source: ticket clicks by where the
+visitor came from, sales: every sale with where it came from, and hotels: hotel clicks by show or theatre) into OUT_DIR (an array of row objects each) and prints
 their names. Only the Python standard library is used.
 """
 import json
@@ -137,6 +137,32 @@ def go_by_source(rows, report_date):
     return sorted((o for o in sums.values() if o["clicks_30d"] > 0), key=lambda o: (-o["clicks_30d"], o["source"]))
 
 
+HOTEL_WHERE = {"hotelshow": "Show page", "hotelplan": "Finished plan"}
+
+
+def hotel_rows(rows, report_date):
+    """Hotel clicks (site.hotelClicks): one row per show page or theatre, most clicks first, with the last 30
+    days and the report's yesterday. "people_30d" adds up each day's people."""
+    yesterday = ""
+    try:
+        yesterday = (datetime.fromisoformat(str(report_date).replace("Z", "+00:00")) - timedelta(days=1)).strftime("%Y-%m-%d")
+    except ValueError:
+        pass
+    sums = {}
+    for h in rows:
+        where, _, name = str(h.get("show") or "").partition("-")
+        city = {"london": "London", "broadway": "New York"}.get(h.get("city"), "")
+        key = f"{h.get('city') or ''}-{h.get('show') or 'unknown'}"
+        o = sums.setdefault(key, {"id": key, "where": HOTEL_WHERE.get(where, "Other"), "name": name.replace("-", " ").capitalize() or "(not known)",
+                                  "city": city, "clicks_30d": 0, "people_30d": 0, "clicks_yesterday": 0})
+        n = int(num(h.get("n")))
+        o["clicks_30d"] += n
+        o["people_30d"] += int(num(h.get("visitors")))
+        if h.get("day") == yesterday:
+            o["clicks_yesterday"] += n
+    return sorted(sums.values(), key=lambda o: (-o["clicks_30d"], o["id"]))
+
+
 BUTTONS = {
     "top": "Ticket box on the show page", "show": "Times table on the show page", "holiday": "Christmas and New Year pages",
     "weekend": "This weekend page", "planner": "Planner", "book": "Booking list in the planner",
@@ -186,6 +212,10 @@ def build(r):
     out["go_clicks"] = [{"seller": s, "people": people.get(s, 0), "bots": bots.get(s, 0)} for s in sorted(set(people) | set(bots))]
     out["go_by_source"] = go_by_source((site.get("goClicks") or {}).get("byVisitorSource", []), r.get("date", ""))
     out["go_shows"] = [{"source": s["show"] or "(none)", "clicks": s["n"]} for s in (site.get("goClicks") or {}).get("byShow", [])]
+
+    # Left out when the report has no hotel count (a report from before it, or a failed one).
+    if isinstance(site.get("hotelClicks"), list):
+        out["hotels"] = hotel_rows(site["hotelClicks"], r.get("date", ""))
 
     out["gsc_daily"] = [{"day": d["date"], "impressions": d["impressions"], "clicks": d["clicks"], "position": round(d["position"], 1)}
                         for d in gsc.get("byDate", [])]

@@ -1,6 +1,8 @@
 // Hotels near the theatres (1 Jan 2027, Yuval's choice "Box and show pages"): "Stay near your shows" under the
 // ticket list in "Your plan is ready", and one small "Hotels near this theatre" link under the tickets on show
 // pages. Both open Booking.com through Stay22, by way of /go. The tests never open Stay22 or Booking.com.
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -64,6 +66,31 @@ test("hotel clicks are counted apart from ticket clicks, and programs are not co
   expect(r.ticket[0].event).toBe("go_click");
   expect(r.email).toEqual(["Hotel links opened (Booking.com): 3."]);
   expect(r.none).toEqual([]);
+});
+
+test("the dashboard's data script lists hotel clicks by show page and theatre", () => {
+  test.skip(!LOCAL, CODE_ONLY);
+  // (The query itself was checked on a real Postgres when it was written.)
+  const q = inSite(`import { hotelClicksSql } from "./lib/events.js"; let text, vals;
+    hotelClicksSql((s, ...v) => { text = s.join("?"); vals = v; return []; }, "2026-12-03T00:00:00Z"); console.log(JSON.stringify({ text, vals }));`);
+  expect(q.text).toContain("event = 'hotel_click'");
+  expect(q.vals).toEqual(["2026-12-03T00:00:00Z"]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mtp-hotels-"));
+  const run = (name, site) => {
+    fs.writeFileSync(path.join(dir, name + ".json"), JSON.stringify({ kind: "mtp-daily", date: "2027-01-03", site }));
+    execFileSync("python3", ["-I", path.join(ROOT, "scripts", "dashboard_data.py"), path.join(dir, name + ".json"), path.join(dir, name)], { stdio: ["ignore", "pipe", "pipe"] });
+    const file = path.join(dir, name, "hotels.json");
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  };
+  expect(run("some", { hotelClicks: [
+    { day: "2027-01-01", city: "london", show: "hotelshow-the-lion-king", n: 2, visitors: 1 },
+    { day: "2027-01-02", city: "london", show: "hotelshow-the-lion-king", n: 1, visitors: 1 },
+    { day: "2027-01-02", city: "broadway", show: "hotelplan-gershwin-theatre", n: 1, visitors: 1 }] })).toEqual([
+    { id: "london-hotelshow-the-lion-king", where: "Show page", name: "The lion king", city: "London", clicks_30d: 3, people_30d: 2, clicks_yesterday: 1 },
+    { id: "broadway-hotelplan-gershwin-theatre", where: "Finished plan", name: "Gershwin theatre", city: "New York", clicks_30d: 1, people_30d: 1, clicks_yesterday: 1 }]);
+  // No clicks yet is an empty list; a report without the count leaves the dashboard's list alone.
+  expect(run("none", { hotelClicks: [] })).toEqual([]);
+  expect(run("older", {})).toBeNull();
 });
 
 test("a show that is on has one hotel link, under its tickets, if its theatre was tried; a closed show has none", () => {
