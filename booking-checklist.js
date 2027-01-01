@@ -85,7 +85,7 @@
   // 13 Dec 2026 (UX review, batch A): a seller's name alone means little to a tourist, so the plan list
   // says what the button does. The label sits in one <span>: the buttons are flex boxes, and a flex box
   // drops the space between a text and a following element ("Continue toLondon Theatre Direct").
-  function sellerVerb(s){return s.label?'':(s.id==='seatplan'?'Compare on ':'Buy on ')}
+  function sellerVerb(s){return s.label?'':'Buy on '}
 
   // ---- Chosen card: one small link instead of the big seller buttons ----
   window.mhBuyLinkHtml=function(c,d,session){

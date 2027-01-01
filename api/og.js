@@ -150,27 +150,31 @@ export function pinImage(card) {
 // The week's timetable as one tall picture (1 Jan 2027), to post or send. Carries both addresses Yuval
 // asked for: the page of this week's times, and the planner for your own dates.
 export function weekImage(p) {
-  const W = 1080, NAME = 300, COL = Math.floor((W - 30 - NAME) / p.days.length), DARK = "#2a1216", WINE = "#7a1326", CREAM = "#fff7e6";
+  const W = 1080, NAME = 300, COL = Math.floor((W - 30 - NAME) / p.days.length);
+  // London in wine and cream, New York in the blue of its side of the opening screen.
+  const { DARK, MAIN, CREAM, EVENING, ROW, ROW2, LINE, DAYBAR } = p.blue
+    ? { DARK: "#0e1f5b", MAIN: "#14226b", CREAM: "#f2f7ff", EVENING: "#2746b0", ROW: "#ffffff", ROW2: "#eaf3ff", LINE: "#cbdaf0", DAYBAR: "#d3e3fb" }
+    : { DARK: "#2a1216", MAIN: "#7a1326", CREAM: "#fff7e6", EVENING: "#3b2350", ROW: "#fffdf6", ROW2: "#fbf4e6", LINE: "#e6d6b6", DAYBAR: "#f1e2c4" };
   const sans = { fontFamily: "sans-serif", fontWeight: 700 };
-  const time = (text, matinee) => h("div", { display: "flex", justifyContent: "center", width: Math.min(98, COL - 6), height: 38, alignItems: "center", borderRadius: 8, fontSize: 28, ...sans, backgroundColor: matinee ? "#ffc93c" : "#3b2350", color: matinee ? DARK : "#ffffff" }, text);
+  const time = (text, matinee) => h("div", { display: "flex", justifyContent: "center", width: Math.min(98, COL - 6), height: 38, alignItems: "center", borderRadius: 8, fontSize: 28, ...sans, backgroundColor: matinee ? "#ffc93c" : EVENING, color: matinee ? DARK : "#ffffff" }, text);
   const rows = p.rows.map((r, i) => {
     const lines = Math.min(3, Math.ceil(r.title.length / 15)), most = Math.max(...r.days.map(d => d.length));
     const height = Math.max(lines * 36 + 16, most * 41 + 11, 76);
-    return { height, el: h("div", { display: "flex", alignItems: "center", width: W, height, paddingLeft: 15, backgroundColor: i % 2 ? "#fbf4e6" : "#fffdf6", borderBottom: "2px solid #e6d6b6" },
+    return { height, el: h("div", { display: "flex", alignItems: "center", width: W, height, paddingLeft: 15, backgroundColor: i % 2 ? ROW2 : ROW, borderBottom: `2px solid ${LINE}` },
       h("div", { display: "flex", width: NAME, paddingLeft: 10, paddingRight: 8, fontSize: 30, lineHeight: 1.15, color: DARK, ...sans }, r.title),
       ...r.days.map(d => h("div", { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: COL, gap: 3 }, ...d.map(t => time(t.text, t.matinee))))) };
   });
   const HEAD = 290, DAYS = 138, FOOT = 350, height = HEAD + DAYS + FOOT + rows.reduce((n, r) => n + r.height, 0);
   const text = (style, t) => h("div", { display: "flex", ...style }, t);
-  return { width: W, height, element: h("div", { display: "flex", flexDirection: "column", width: W, height, backgroundColor: "#fbf4e6", color: DARK },
-    h("div", { display: "flex", flexDirection: "column", justifyContent: "center", width: W, height: HEAD, paddingLeft: 32, backgroundColor: WINE, color: CREAM, borderBottom: "10px solid #e9b23c" },
+  return { width: W, height, element: h("div", { display: "flex", flexDirection: "column", width: W, height, backgroundColor: ROW2, color: DARK },
+    h("div", { display: "flex", flexDirection: "column", justifyContent: "center", width: W, height: HEAD, paddingLeft: 32, backgroundColor: MAIN, color: CREAM, borderBottom: "10px solid #e9b23c" },
       text({ fontFamily: "serif", fontWeight: 700, fontSize: p.title.length > 22 ? 66 : 78, lineHeight: 1.1 }, p.title),
       text({ fontFamily: "sans-serif", fontSize: 34, marginTop: 10 }, p.sub),
       h("div", { display: "flex", alignItems: "center", fontSize: 29, fontFamily: "sans-serif", marginTop: 20, gap: 12 }, time(p.example[0], true), text({ marginRight: 22 }, "matinee"), h("div", { display: "flex", border: `2px solid ${CREAM}`, borderRadius: 10 }, time(p.example[1], false)), text({}, "evening"))),
-    h("div", { display: "flex", alignItems: "center", width: W, height: DAYS, paddingLeft: 15 + NAME, backgroundColor: "#f1e2c4" },
-      ...p.days.map(d => h("div", { display: "flex", flexDirection: "column", alignItems: "center", width: COL }, text({ fontFamily: "serif", fontWeight: 700, fontSize: 36, lineHeight: 1.1 }, d.name), text({ fontFamily: "sans-serif", fontSize: 25 }, d.date), text({ ...sans, fontSize: 24, color: WINE }, `${d.on} on`)))),
+    h("div", { display: "flex", alignItems: "center", width: W, height: DAYS, paddingLeft: 15 + NAME, backgroundColor: DAYBAR },
+      ...p.days.map(d => h("div", { display: "flex", flexDirection: "column", alignItems: "center", width: COL }, text({ fontFamily: "serif", fontWeight: 700, fontSize: 36, lineHeight: 1.1 }, d.name), text({ fontFamily: "sans-serif", fontSize: 25 }, d.date), text({ ...sans, fontSize: 24, color: MAIN }, `${d.on} on`)))),
     ...rows.map(r => r.el),
-    h("div", { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: W, height: FOOT, backgroundColor: WINE, color: CREAM, fontFamily: "sans-serif" },
+    h("div", { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: W, height: FOOT, backgroundColor: MAIN, color: CREAM, fontFamily: "sans-serif" },
       text({ fontSize: 30 }, "Get tickets for any of these times:"),
       text({ ...sans, fontSize: 42, color: "#ffd365", marginBottom: 20 }, p.page),
       text({ fontSize: 30 }, "Going on other dates? Plan them free:"),

@@ -1,7 +1,7 @@
 // Wording and trust fixes (13 Dec 2026, Yuval: "do A", batch A of the UX review of 10 Dec 2026):
 //  - the last button before the seller reads "Continue to London Theatre Direct ↗" with its spaces
 //    (the button is a flex box, which used to drop the space: "Continue toLondon Theatre Direct↗");
-//  - the plan list's seller buttons say what they do: "Buy on London Theatre Direct", "Compare on SeatPlan";
+//  - the plan list's seller buttons say what they do: "Buy on London Theatre Direct", "Buy on SeatPlan" (the same verb for every seller, Yuval, 1 Jan 2027);
 //  - no "No rush to book everything now"; the save note and the ticket disclaimer name London Theatre
 //    Direct as well as SeatPlan and Ticketmaster;
 //  - saving the plan: one main "Save as PDF", Excel as a small link;
@@ -66,8 +66,10 @@ test("planner wording: plain status and filter, Matinee free, seller buttons, sa
     const id = await b.getAttribute("data-seller");
     const name = { ltd: "London Theatre Direct", seatplan: "SeatPlan", ticketmaster: "Ticketmaster" }[id];
     if (!name) continue;
-    expect(await shown(b)).toBe(`${id === "seatplan" ? "Compare on" : "Buy on"} ${name} ↗`);
+    expect(await shown(b)).toBe(`Buy on ${name} ↗`);
   }
+  // One line for all of them says to compare.
+  await expect(page.locator("#exportPanel")).toContainText("Prices differ between ticket sites, so compare before you pay.");
   // No "no rush"; the save note names the sellers; PDF first, Excel as a small link.
   const panel = page.locator("#exportPanel");
   await expect(panel).not.toContainText("No rush");
