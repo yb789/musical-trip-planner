@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { hotelPage } from './lib/hotels.js';
 
 // "Book your tickets" checklist (2026-10-30, after visitor feedback that the big ticket buttons on the
 // chosen card looked like part of planning and that the ticket site pulled him away mid-plan).
@@ -72,7 +73,8 @@ mustReplace(
 const css = fs.readFileSync('booking-checklist.css', 'utf8');
 const js = fs.readFileSync('booking-checklist.js', 'utf8');
 mustReplace('</head>', `<style id="booking-checklist-css">/* BOOKING_CHECKLIST_PATCH */\n${css}</style>\n</head>`, 'head');
-s = s.replace('</body>', `<script id="booking-checklist-script">\n${js}\n</script>\n</body>`);
+// The hotel link of "Stay near your shows" is made by the same function as the show pages' one (lib/hotels.js).
+s = s.replace('</body>', () => `<script id="booking-checklist-script">\nwindow.mhHotelPage=${hotelPage.toString()};\n${js}\n</script>\n</body>`);
 
 fs.writeFileSync(file, s);
 console.log('patch-booking-checklist: Buy tickets link on cards, Book your tickets checklist, leaving dialog.');

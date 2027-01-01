@@ -32,6 +32,16 @@
 .book-actions .book-confirm,.book-actions .book-undo{min-height:34px;font-size:12px;padding:0 10px;border-radius:8px}
 .book-badge{font-weight:800;color:var(--green);font-size:14px}
 
+/* Stay near your shows: outlined, so the ticket buttons above stay the strongest thing in the panel. */
+#stayBox{margin:16px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+#stayBox h3{margin:0 0 2px}
+#stayBox .stay-when{font-size:14px;color:var(--muted);margin:0 0 10px}
+#stayBox .stay-row{display:flex;flex-wrap:wrap;gap:8px}
+#stayBox label,#stayBox .stay-near{flex:1 1 230px;min-width:0;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+#stayBox select{flex:1;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;font-weight:500;color:inherit}
+#stayBox a{flex:1 1 230px;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:2px solid var(--accent);border-radius:10px;color:var(--accent);background:#fff;font-weight:800;font-size:14px;text-decoration:none}
+#stayBox .stay-note{font-size:12px;line-height:1.4;color:var(--muted);margin:10px 0 0}
+
 /* Leaving the planner */
 #leaveOverlay{z-index:10001}
 .leave-modal{max-width:460px}
