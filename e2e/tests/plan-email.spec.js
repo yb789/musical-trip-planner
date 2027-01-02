@@ -161,9 +161,10 @@ test("the form: closed at first, nothing ticked, sends the plan, and says what w
   // Closed, it is one slim line, so the tickets stay where they were.
   expect((await box.boundingBox()).height).toBeLessThan(75);
   // Also with wider letters, as in Safari on an iPhone (2 Jan 2027: the button fell to a second line there).
-  await box.evaluate(b => { b.style.letterSpacing = "1.5px"; });
+  const letters = v => box.locator(".mail-top").evaluate((t, v) => { for (const e of t.children) e.style.letterSpacing = v; }, v);
+  await letters("2px");
   expect((await box.boundingBox()).height).toBeLessThan(75);
-  await box.evaluate(b => { b.style.letterSpacing = ""; });
+  await letters("");
   await open.click();
   await expect(box.getByLabel("Your email")).toBeFocused();
   for (const t of await box.getByRole("checkbox").all()) await expect(t).not.toBeChecked();
