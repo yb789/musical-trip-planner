@@ -33,5 +33,5 @@ change is tested end to end", are in `CLAUDE.md`.
 ## Running and deploying
 
 - `npm ci && node build.mjs` builds `public/`. Vercel runs the same command on every push; pull-request branches get a preview URL.
-- Environment variables on Vercel: `DATABASE_URL` (Neon: shared plans and feedback), `RESEND_API_KEY`, `FEEDBACK_TO`, `FEEDBACK_FROM`, `FEEDBACK_SALT` (feedback form and guide-check emails), `TICKETMASTER_API_KEY` (Ticketmaster links), `CRON_SECRET` (guide check). Affiliate IDs are in the code. None are needed to build the static page locally.
+- Environment variables on Vercel: `DATABASE_URL` (Neon: shared plans and feedback), `RESEND_API_KEY`, `FEEDBACK_TO`, `FEEDBACK_FROM`, `FEEDBACK_SALT` (feedback form, guide-check emails, and "Email me my plan" with its trip reminders, `lib/plan-email.js`), `TICKETMASTER_API_KEY` (Ticketmaster links), `CRON_SECRET` (guide check). Affiliate IDs are in the code. None are needed to build the static page locally.
 - Schedules are scraped from public listing pages; when a source site changes its markup the parser in `lib/` or `api/` needs updating (the twice-weekly guide check emails a report).

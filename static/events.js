@@ -34,5 +34,10 @@
   // open the site without a referrer and the visit would count as "Direct". Only the name is sent.
   var utm='';try{var um=location.search.match(/[?&]utm_source=([^&#]*)/);if(um)utm=decodeURIComponent(um[1]).toLowerCase().slice(0,30)}catch(e){}
   send('pageview',{ref:ref,utm:utm});
+  // Coming back on another day (2 Jan 2027). The browser itself remembers the day of its last visit, no name or
+  // number, and we are only told how long ago that was: one of three steps, once a day.
+  try{var today=new Date().toISOString().slice(0,10),last=localStorage.getItem('mtpLastVisit')||'';
+    if(last!==today){localStorage.setItem('mtpLastVisit',today);var gone=Math.round((Date.parse(today)-Date.parse(last))/864e5);
+      if(gone>0)send('return_visit',{show:gone<=7?'1-7 days':gone<=30?'8-30 days':'over 30 days'})}}catch(e){}
   if(/[?&]plan=/.test(location.search)||window.MH_SHARED_PLAN)send('plan_opened');
 })();

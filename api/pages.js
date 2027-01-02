@@ -2,6 +2,7 @@ import { CITIES, RUNNING_TIMES_SLUG, renderRunningTimes, NO_BREAK_SLUGS, renderN
 import { renderWeek, ticketmasterExtras } from "../lib/week-page.js";
 import { cachedSchedule, storedSchedule, storedLaterWeeks } from "../lib/schedule-cache.js";
 import { handleGo } from "../lib/go.js";
+import { handleStop } from "../lib/plan-email.js";
 import { goClicksByShow } from "../lib/events.js";
 import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 
@@ -27,10 +28,12 @@ import { loadSeatPlanShows, seatPlanListReady } from "../lib/seatplan.js";
 //   /guides/  /guides/:slug/         -> ?type=guide&slug=…
 //   /about/                          -> ?type=about
 //   /go?u=…&subId1=…                 -> ?type=go  (ticket redirect, lib/go.js)
+//   /email/stop?t=…                  -> ?type=email-stop  (stop our emails, lib/plan-email.js)
 export default async function handler(req, res) {
   const q = req.query || {};
   const type = String(q.type || "");
   if (type === "go") return handleGo(req, res);
+  if (type === "email-stop") return handleStop(req, res);
   const city = String(q.city || "");
   const slug = String(q.slug || "").toLowerCase().replace(/\/+$/, "");
   // /api/pages?type=today&city=london|broadway: JSON for "On today" on the opening screen, the shows
