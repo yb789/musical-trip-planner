@@ -1,6 +1,8 @@
 #mailPlan{margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff7e6}
-#mailPlan .mail-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+/* One line on every phone: where letters are wider (Safari) the words break, not the button. */
+#mailPlan .mail-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 #mailPlan button{min-height:44px;padding:0 12px;font-weight:800}
+#mailPlan .mail-open{flex:none;white-space:nowrap}
 #mailPlan form{display:grid;gap:10px;margin-top:12px}
 #mailPlan form.hidden,#mailPlan label.hidden{display:none}
 #mailPlan .mail-address{display:grid;gap:5px;font-size:14px;font-weight:700}
