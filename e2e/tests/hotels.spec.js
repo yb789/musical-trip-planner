@@ -243,3 +243,24 @@ test("\"Stay near your shows\": a split trip uses the dates of the part the show
   expect(await draw(split, `${y}-05-21`)).toBe(`?address=Apollo%20Victoria%20Theatre%2C%20London&checkin=${y}-05-20&checkout=${y}-05-24`);
   expect(await draw([{ start: `${y}-05-03`, end: `${y}-05-03` }], `${y}-05-03`)).toBe("");
 });
+
+test("\"Stay near your shows\": a long theatre name in the list never makes the panel slide sideways", async ({ page }) => {
+  // Live on 2 Jan 2027, iPhone Safari only: it counts the whole name of a chosen long theatre, 82px past the box.
+  test.setTimeout(LOCAL ? 60_000 : 360_000);
+  await page.goto("/");
+  await planFromStart(page, { city: "london" });
+  await expect(page.locator("button.pc-slot").first()).toBeVisible({ timeout: SCHEDULE_WAIT });
+  await page.locator("#finishBtn").click();
+  await page.locator("#finishYes").click();
+  const y = new Date().getUTCFullYear() + 1;
+  await page.evaluate(y => {
+    state.segments = [{ start: `${y}-05-03`, end: `${y}-05-06` }]; state.start = `${y}-05-03`; state.end = `${y}-05-06`;
+    state.choices.london = { [`${y}-05-03`]: { evening: { name: "Cabaret", time: "19:30", venue: "London" } }, [`${y}-05-04`]: { evening: { name: "Wicked", time: "19:30", venue: "London" } } };
+    mhRenderBookList();
+  }, y);
+  const box = page.locator("#stayBox");
+  await expect(box.locator("select")).toBeVisible();
+  await expect(box.locator("select")).toHaveValue(/^Kit Kat Club at the Playhouse Theatre/);
+  expect(await box.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await box.evaluate(e => { const m = e.closest(".modal"); return m.scrollWidth - m.clientWidth; })).toBeLessThanOrEqual(0);
+});
