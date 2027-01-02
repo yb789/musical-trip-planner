@@ -1,0 +1,21 @@
+#mailPlan{margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff7e6}
+/* One line on every phone: where letters are wider (Safari) the words break, not the button. */
+#mailPlan .mail-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+#mailPlan button{min-height:44px;padding:0 12px;font-weight:800}
+#mailPlan .mail-open{flex:none;white-space:nowrap}
+#mailPlan form{display:grid;gap:10px;margin-top:12px}
+#mailPlan form.hidden,#mailPlan label.hidden{display:none}
+#mailPlan .mail-address{display:grid;gap:5px;font-size:14px;font-weight:700}
+#mailPlan .mail-address input{width:100%;min-height:46px;padding:0 12px;border:1px solid #b9ae9d;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px;font-weight:400}
+#mailPlan .mail-tick{display:flex;gap:10px;align-items:center;min-height:36px;font-size:14px;line-height:1.35}
+#mailPlan .mail-tick input{flex:none;width:20px;height:20px;margin:0;accent-color:#1f4b3f}
+#mailPlan form button{justify-self:start}
+#mailPlan .mail-note{margin:0;font-size:12.5px;line-height:1.45;color:#5d564d}
+#mailPlan .mail-say{margin:8px 0 0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+#mailPlan .mail-say:empty{display:none}
+#mailPlan .mail-say.ok{color:#1f4b3f}
+#mailPlan .mail-say.err{color:#a11d1d}
+#mailPlan .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#mailPlan .mail-note a{color:inherit}
+#mailPlan .mail-city{display:flex;align-items:center;gap:8px;margin-left:30px;font-size:14px}
+#mailPlan .mail-city select{min-width:0;min-height:44px;padding:0 10px;border:1px solid #b9ae9d;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px}

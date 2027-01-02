@@ -4,6 +4,7 @@ import { buildSeoReport, emailSeoReport } from "../lib/seo-report.js";
 import { runLinkCheck } from "../lib/link-check.js";
 import { warmSchedules } from "../lib/schedule-cache.js";
 import { runIndexCheck } from "../lib/index-check.js";
+import { runReminders } from "../lib/plan-email.js";
 
 // GET /api/stats?days=30   Authorization: Bearer <CRON_SECRET>   -> usage totals as JSON
 // Same secret as the guide check, so nothing new to configure.
@@ -21,6 +22,8 @@ import { runIndexCheck } from "../lib/index-check.js";
 //   (Bing and others). &store=0 = dry run (no Neon). lib/index-check.js
 // GET /api/stats?report=warm   -> nightly: refreshes the stored schedules behind the matinee pages
 //   (today's 7 days and the 8 weeks in the week picker, both cities). lib/schedule-cache.js
+// GET /api/stats?report=emails -> nightly (2 Jan 2027): the trip reminders that are due, then deletes the
+//   addresses no longer needed. lib/plan-email.js
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -40,6 +43,16 @@ export default async function handler(req, res) {
     } catch (err) {
       console.error("seo report failed", err);
       return res.status(500).json({ error: "SEO report failed" });
+    }
+  }
+  if (req.query && req.query.report === "emails") {
+    try {
+      const report = await runReminders();
+      console.log("trip reminders", report.sent, "sent,", report.failed, "failed");
+      return res.status(200).json({ ok: !report.failed, report });
+    } catch (err) {
+      console.error("trip reminders failed", err?.message || err);
+      return res.status(500).json({ error: "Trip reminders failed" });
     }
   }
   if (req.query && req.query.report === "warm") {

@@ -30,6 +30,7 @@ const patches = [
   'patch-concerts.mjs',
   'patch-booking-checklist.mjs',
   'patch-gift-card.mjs',
+  'patch-plan-email.mjs',
   'patch-next-day.mjs',
   'patch-pwa.mjs',
   'patch-calendar-planner.mjs',
